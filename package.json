@@ -1,1 +1,28 @@
-
+{
+  "name": "xau-ry-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "XAUryAI — Dashboard trading XAUUSD dengan Market Live, AI Analysis, dan AI News (100% gratis, tanpa API key)",
+  "author": "",
+  "license": "MIT",
+  "workspaces": [
+    "client",
+    "server",
+    "shared"
+  ],
+  "scripts": {
+    "dev": "concurrently -n CLIENT,SERVER -c cyan,magenta \"npm:dev:client\" \"npm:dev:server\"",
+    "dev:client": "npm --workspace client run dev",
+    "dev:server": "npm --workspace server run dev",
+    "install:all": "npm install",
+    "build": "npm --workspace client run build",
+    "start": "npm --workspace server run start",
+    "preview": "npm --workspace client run preview"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
