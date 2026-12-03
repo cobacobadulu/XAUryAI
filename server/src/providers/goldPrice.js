@@ -1,42 +1,42 @@
 // server/src/providers/goldPrice.js
-// Ambil harga XAUUSD (Gold Spot) dari Yahoo Finance.
+// Ambil harga XAUUSD (Gold Spot) dari Gold-API.com (Gratis, Tanpa API Key)
 import { requestWithTimeout } from './fallback.js';
 
-// Simbol XAUUSD=X adalah Gold Spot (lebih mirip TradingView)
-const YAHOO_URL =
-  'https://query1.finance.yahoo.com/v8/finance/chart/XAUUSD=X?interval=1m&range=1d';
+const GOLD_API_URL = 'https://api.gold-api.com/price/XAU';
 
-async function fetchYahoo() {
-  const res = await requestWithTimeout(YAHOO_URL, {
+async function fetchGoldApi() {
+  const res = await requestWithTimeout(GOLD_API_URL, {
     headers: { 
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' 
+      'User-Agent': 'XAUryAI/1.0 (Contact: your-email@example.com)' 
     },
   });
   
-  if (!res.ok) throw new Error(`Yahoo HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Gold-API HTTP ${res.status}`);
   
   const json = await res.json();
-  const result = json?.chart?.result?.[0];
-  const meta = result?.meta;
   
-  const price = meta?.regularMarketPrice;
-  const prevClose = meta?.chartPreviousClose ?? meta?.previousClose;
+  // Format response dari Gold-API:
+  // { "name": "Gold", "price": 3752.00, "symbol": "XAU", "updatedAt": "...", ... }
   
-  if (!Number.isFinite(price)) throw new Error('Yahoo: harga tidak valid');
+  const price = json?.price;
   
-  const change = prevClose ? price - prevClose : 0;
+  if (!Number.isFinite(price)) throw new Error('Gold-API: harga tidak valid');
+  
+  // Gold-API tidak menyediakan data open/change secara langsung.
+  // Kita set change ke 0 agar frontend tidak error.
+  // (Jika ingin change real, kita perlu memanggil API history, tapi itu butuh key)
   
   return {
     pair: 'XAUUSD',
     price,
-    open: prevClose || price,
-    high: meta?.regularMarketDayHigh || price,
-    low: meta?.regularMarketDayLow || price,
-    change,
-    changePercent: prevClose ? (change / prevClose) * 100 : 0,
+    open: price, // Fallback
+    high: price, // Fallback
+    low: price,  // Fallback
+    change: 0,
+    changePercent: 0,
     bid: price,
     ask: price,
-    source: 'yahoo',
+    source: 'gold-api',
     timestamp: Date.now(),
   };
 }
@@ -45,7 +45,7 @@ async function fetchYahoo() {
  * Ambil harga XAUUSD.
  */
 export async function fetchGoldPrice() {
-  return await fetchYahoo();
+  return await fetchGoldApi();
 }
 
 /**
