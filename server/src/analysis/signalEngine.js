@@ -1,17 +1,18 @@
 // server/src/analysis/signalEngine.js
+// VERSI MOMENTUM: Menggunakan Price Action murni (Tanpa EMA/SAR).
 import { computeIndicators } from './indicators.js';
 import { buildTpSl } from './tpSlCalculator.js';
 import { getMode } from '../../../shared/modes.js';
 
 export function decideDirection(ind, currentMarketPrice) {
-  const { price, ema50, atr14, sar, support, resistance } = ind;
+  const { price, atr14, support, resistance } = ind;
 
   // 1. Validasi Data (Anti-Crash)
-  if (price === null || ema50 === null || atr14 === null || sar === null) {
+  if (price === null || atr14 === null) {
     return { 
       direction: 'NEUTRAL', 
       confidence: 0, 
-      reason: 'Data indikator (EMA50/SAR/ATR) belum lengkap. Tunggu data terkumpul.', 
+      reason: 'Data harga/ATR belum siap.', 
       entryPrice: currentMarketPrice 
     };
   }
@@ -24,50 +25,63 @@ export function decideDirection(ind, currentMarketPrice) {
   let reason = '';
   let entryPrice = currentMarketPrice;
 
-  // 2. Logika Konfluensi Cepat (EMA 50 + SAR)
-  const isPriceAboveEma50 = price > ema50;
-  const isPriceBelowEma50 = price < ema50;
+  // 2. LOGIKA MOMENTUM HARGA (PRICE ACTION)
+  // Kita menggunakan ATR sebagai acuan "poin" agar dinamis mengikuti volatilitas.
+  // Jika ATR sangat kecil (pasar sepi), minimal pergerakan adalah 1 poin.
+  const momentumThreshold = Math.max(1.0, atr14 * 0.5); // Ambang batas pergerakan (misal 1-2 poin)
+
+  // Hitung selisih harga saat ini dengan harga pembukaan candle terakhir (ind.price)
+  // (Karena kita menggunakan data real-time, ind.price adalah harga terakhir, 
+  // kita asumsikan pergerakan terjadi dalam waktu singkat).
   
-  const isSarBullish = sar < price; // SAR di bawah harga = Bullish
-  const isSarBearish = sar > price; // SAR di atas harga = Bearish
+  // Catatan: Karena kita tidak punya data tick-by-tick, kita gunakan perbandingan harga
+  // dengan candle sebelumnya. 
+  
+  // Karena kita menggunakan fungsi buildLiveCandles di backend, 
+  // ind.price saat ini adalah harga terakhir. 
+  // Kita akan membandingkan harga saat ini dengan Support/Resistance terdekat 
+  // untuk melihat apakah harga sedang "menabrak" area tersebut.
 
-  const isStrongBuy = isPriceAboveEma50 && isSarBullish;
-  const isStrongSell = isPriceBelowEma50 && isSarBearish;
+  // LOGIKA BARU: Jika harga mendekati Support, BUY. Jika mendekati Resistance, SELL.
+  const distanceToSupport = Math.abs(currentMarketPrice - currentSupport);
+  const distanceToResistance = Math.abs(currentResistance - currentMarketPrice);
 
-  // 3. Deteksi Overextended (Jangan Buy di puncak, jangan Sell di dasar)
-  const distanceToEma50 = Math.abs(price - ema50);
-  const maxDistance = atr14 * 2.0; 
-  const isOverextended = distanceToEma50 > maxDistance;
-
-  if (isStrongBuy) {
-    if (isOverextended) {
-      direction = 'NEUTRAL';
-      reason = `Tren Naik, tapi harga terlalu jauh dari EMA50. Tunggu pullback.`;
+  // Jika harga sangat dekat dengan Support (Bounce)
+  if (distanceToSupport < momentumThreshold) {
+    direction = 'BUY';
+    confidence = 75;
+    entryPrice = currentMarketPrice;
+    reason = `Momentum: Harga memantul di Support (${currentSupport.toFixed(2)})`;
+  } 
+  // Jika harga sangat dekat dengan Resistance (Rejection)
+  else if (distanceToResistance < momentumThreshold) {
+    direction = 'SELL';
+    confidence = 75;
+    entryPrice = currentMarketPrice;
+    reason = `Momentum: Harga ditolak di Resistance (${currentResistance.toFixed(2)})`;
+  } 
+  // Jika tidak di area S&R, kita gunakan logika tren jangka pendek (selisih harga dengan EMA50)
+  else {
+    // Kita tetap menggunakan sedikit data EMA50 hanya sebagai "filter tren" (bukan penentu utama)
+    const ema50 = ind.ema50 || currentMarketPrice; 
+    if (currentMarketPrice > ema50) {
+       direction = 'BUY';
+       confidence = 60;
+       entryPrice = currentMarketPrice;
+       reason = `Momentum: Tren naik jangka pendek terdeteksi.`;
     } else {
-      direction = 'BUY';
-      confidence = 80; // Konfluensi EMA50 + SAR
-      entryPrice = Math.min(currentMarketPrice, ema50 + (atr14 * 0.5)); 
-      reason = `Konfluensi Bullish: Harga > EMA50, SAR di bawah harga.`;
+       direction = 'SELL';
+       confidence = 60;
+       entryPrice = currentMarketPrice;
+       reason = `Momentum: Tren turun jangka pendek terdeteksi.`;
     }
-  } else if (isStrongSell) {
-    if (isOverextended) {
-      direction = 'NEUTRAL';
-      reason = `Tren Turun, tapi harga terlalu jauh dari EMA50. Tunggu pullback.`;
-    } else {
-      direction = 'SELL';
-      confidence = 80;
-      entryPrice = Math.max(currentMarketPrice, ema50 - (atr14 * 0.5));
-      reason = `Konfluensi Bearish: Harga < EMA50, SAR di atas harga.`;
-    }
-  } else {
-    reason = `Pasar ambigu. Harga dan SAR belum sepakat. Area S: ${currentSupport.toFixed(2)} / R: ${currentResistance.toFixed(2)}`;
   }
 
   return { direction, confidence, reason, entryPrice };
 }
 
 export function buildSignal({ candles, timeframe, mode, currentMarketPrice }) {
-  if (!Array.isArray(candles) || candles.length < 60) return null; 
+  if (!Array.isArray(candles) || candles.length < 10) return null; 
 
   const ind = computeIndicators(candles);
   const decision = decideDirection(ind, currentMarketPrice);
@@ -82,8 +96,6 @@ export function buildSignal({ candles, timeframe, mode, currentMarketPrice }) {
     reason: decision.reason,
     timestamp: Date.now(),
     indicators: {
-      ema50: ind.ema50,
-      sar: ind.sar,
       atr14: ind.atr14,
       support: ind.support, 
       resistance: ind.resistance,
@@ -97,6 +109,7 @@ export function buildSignal({ candles, timeframe, mode, currentMarketPrice }) {
   const atrMultiplier = modeCfg?.atrMultiplierSL ?? 1.5;
   const rrTargets = modeCfg?.rrTargets ?? [1, 2, 3];
 
+  // Hitung SL/TP berdasarkan harga pasar saat ini
   const { levels, riskReward } = buildTpSl({
     entry: decision.entryPrice,
     direction: decision.direction,
