@@ -1,6 +1,6 @@
 // client/src/lib/constants.js
 import { TIMEFRAMES, DEFAULT_TIMEFRAME } from '../../../shared/timeframes.js';
-import { MODES, DEFAULT_MODE } from '../../../shared/modes.js';
+import { MODES, DEFAULT_MODE, getMode } from '../../../shared/modes.js';
 import { PAIR } from '../../../shared/types.js';
 
 export const APP_NAME = 'XAUryAI';
@@ -8,7 +8,7 @@ export const APP_TAGLINE = 'Gold Trading Dashboard';
 
 export const SYMBOL = PAIR; // 'XAUUSD'
 
-export { TIMEFRAMES, DEFAULT_TIMEFRAME, MODES, DEFAULT_MODE };
+export { TIMEFRAMES, DEFAULT_TIMEFRAME, MODES, DEFAULT_MODE, getMode };
 
 // Endpoint API (diproksi Vite ke backend saat dev)
 export const API_BASE = '/api';
