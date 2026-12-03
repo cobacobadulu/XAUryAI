@@ -1,18 +1,8 @@
 // server/src/analysis/signalEngine.js
-// Rule-based "AI" engine: tentukan arah sinyal dari indikator.
 import { computeIndicators } from './indicators.js';
 import { buildTpSl } from './tpSlCalculator.js';
 import { getMode } from '../../../shared/modes.js';
 
-/**
- * Tentukan arah sinyal dari ringkasan indikator.
- * Aturan sederhana & transparan:
- *  - Tren naik: harga > EMA20 > EMA50  → bias BUY
- *  - Tren turun: harga < EMA20 < EMA50 → bias SELL
- *  - RSI ekstrem menahan sinyal (overbought/oversold)
- * @param {object} ind hasil computeIndicators
- * @returns {{ direction: 'BUY'|'SELL'|'NEUTRAL', confidence: number, reason: string }}
- */
 export function decideDirection(ind) {
   const { price, ema20, ema50, rsi14 } = ind;
 
@@ -20,47 +10,38 @@ export function decideDirection(ind) {
     return { direction: 'NEUTRAL', confidence: 0, reason: 'Indikator belum lengkap' };
   }
 
-  const trendUp = price > ema20 && ema20 > ema50;
-  const trendDown = price < ema20 && ema20 < ema50;
+  // Aturan dilonggarkan: Cukup harga di atas/bawah EMA20
+  const isUptrend = price > ema20;
+  const isDowntrend = price < ema20;
 
-  // Skor kekuatan
-  let score = 0;
-  if (trendUp) score += 40;
-  if (trendDown) score += 40;
-  if (price > ema20) score += 10;
-  if (price < ema20) score += 10;
+  let score = 50; // Base score dinaikkan
+  if (isUptrend) score += 20;
+  if (isDowntrend) score += 20;
   if (rsi14 > 50) score += 10;
   if (rsi14 < 50) score += 10;
 
-  // RSI ekstrem = kurangi confidence (risiko reversal)
+  // RSI ekstrem = kurangi confidence
   let penalty = 0;
-  if (rsi14 >= 70) penalty = 20;
-  if (rsi14 <= 30) penalty = 20;
+  if (rsi14 >= 75) penalty = 20; // Toleransi RSI dinaikkan
+  if (rsi14 <= 25) penalty = 20;
 
   const confidence = Math.max(0, Math.min(100, score - penalty));
 
-  if (trendUp && rsi14 < 70) {
-    return { direction: 'BUY', confidence, reason: `Tren naik: harga>EMA20>EMA50, RSI ${rsi14.toFixed(1)}` };
+  // Syarat Buy/Sell dibuat lebih mudah tercapai
+  if (isUptrend && rsi14 < 75) {
+    return { direction: 'BUY', confidence, reason: `Bias Naik: Harga di atas EMA20, RSI ${rsi14.toFixed(1)}` };
   }
-  if (trendDown && rsi14 > 30) {
-    return { direction: 'SELL', confidence, reason: `Tren turun: harga<EMA20<EMA50, RSI ${rsi14.toFixed(1)}` };
+  if (isDowntrend && rsi14 > 25) {
+    return { direction: 'SELL', confidence, reason: `Bias Turun: Harga di bawah EMA20, RSI ${rsi14.toFixed(1)}` };
   }
 
   return {
     direction: 'NEUTRAL',
-    confidence: Math.min(confidence, 40),
-    reason: `Tidak ada tren jelas (RSI ${rsi14.toFixed(1)})`,
+    confidence: 40,
+    reason: `Konsolidasi (RSI ${rsi14.toFixed(1)})`,
   };
 }
 
-/**
- * Bangun sinyal lengkap (arah + level + RR) dari data candle & konteks.
- * @param {object} params
- * @param {Array<{open:number, high:number, low:number, close:number}>} params.candles
- * @param {string} params.timeframe
- * @param {string} params.mode
- * @returns {object|null}
- */
 export function buildSignal({ candles, timeframe, mode }) {
   if (!Array.isArray(candles) || candles.length < 55) return null;
 
