@@ -1,32 +1,19 @@
 // server/src/providers/forexFactory.js
-// Mengambil kalender ekonomi menggunakan API Financial Modeling Prep (FMP).
 import { requestWithTimeout } from './fallback.js';
 
 const FMP_API_KEY = process.env.FMP_API_KEY || '';
 const FMP_URL = 'https://financialmodelingprep.com/api/v3/economic_calendar';
 
-// Daftar 9 Berita Fundamental High Impact untuk XAUUSD
 const HIGH_IMPACT_EVENTS = [
-  'Nonfarm Payrolls',
-  'CPI',
-  'PPI',
-  'FOMC',
-  'PCE',
-  'GDP',
-  'Unemployment Rate',
-  'Retail Sales',
-  'ISM'
+  'Nonfarm Payrolls', 'CPI', 'PPI', 'FOMC', 'PCE', 
+  'GDP', 'Unemployment Rate', 'Retail Sales', 'ISM'
 ];
 
-/**
- * Mengambil data kalender ekonomi dari FMP.
- */
 export async function fetchForexFactoryNews() {
   if (!FMP_API_KEY) {
     throw new Error('FMP_API_KEY belum diatur di Environment Variables Vercel.');
   }
 
-  // Ambil data untuk hari ini dan 2 hari ke depan (untuk antisipasi akhir pekan)
   const today = new Date();
   const nextWeek = new Date(today);
   nextWeek.setDate(nextWeek.getDate() + 2);
@@ -41,54 +28,56 @@ export async function fetchForexFactoryNews() {
       headers: { 'User-Agent': 'XAUryAI/1.0' },
     });
 
+    // Jika FMP membalas dengan HTML (bukan JSON), langsung lempar error
+    const contentType = res.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      throw new Error('FMP membalas dengan format non-JSON (kemungkinan API Key salah/limit).');
+    }
+
     if (!res.ok) throw new Error(`FMP HTTP ${res.status}`);
 
     const data = await res.json();
 
+    // Pastikan data adalah array
     if (!Array.isArray(data)) {
-      throw new Error('Format data dari FMP tidak valid.');
+      throw new Error('Format data dari FMP bukan Array.');
     }
 
-    // Filter: Hanya USD, dan judul event mengandung salah satu dari 9 berita di atas
     const events = data
       .filter((event) => {
-        if (event.currency !== 'USD') return false;
-        
-        // Cek apakah judul event cocok dengan daftar kita
+        if (!event || event.currency !== 'USD' || !event.date) return false;
         const eventName = (event.event || '').toLowerCase();
-        const isTargetEvent = HIGH_IMPACT_EVENTS.some((target) => 
+        return HIGH_IMPACT_EVENTS.some((target) => 
           eventName.includes(target.toLowerCase())
         );
-        
-        return isTargetEvent && event.date;
       })
       .map((event, index) => {
-        // Map dampak dari FMP ke format kita
-        let impactLevel = 'low';
-        if (event.impact === 'High') impactLevel = 'high';
-        else if (event.impact === 'Medium') impactLevel = 'medium';
-        
-        // Paksa impact menjadi 'high' untuk 9 berita ini karena kita memang menargetkannya
-        impactLevel = 'high'; 
+        // Validasi apakah waktu bisa di-parse
+        let eventTime;
+        try {
+          eventTime = new Date(event.date).toISOString();
+        } catch (e) {
+          eventTime = new Date().toISOString(); // Fallback
+        }
 
         return {
-          id: `fmp-${index}-${event.event}`,
-          time: new Date(event.date).toISOString(),
+          id: `fmp-${index}-${Math.random().toString(36).substr(2, 9)}`,
+          time: eventTime,
           currency: event.currency,
-          title: event.event,
-          impact: impactLevel,
+          title: event.event || 'Unknown Event',
+          impact: 'high', // Paksa high karena sudah difilter
           actual: event.actual?.toString() || '',
-          forecast: event.estimate?.toString() || '', // FMP pakai 'estimate' untuk forecast
+          forecast: event.estimate?.toString() || '',
           previous: event.previous?.toString() || '',
         };
       });
 
-    // Urutkan berdasarkan waktu
     events.sort((a, b) => new Date(a.time) - new Date(b.time));
     return events;
 
   } catch (err) {
-    throw new Error(`Gagal mengambil kalender dari FMP: ${err.message}`);
+    // Lempar error dengan pesan yang jelas agar mudah di-debug
+    throw new Error(`Gagal FMP: ${err.message}`);
   }
 }
 
