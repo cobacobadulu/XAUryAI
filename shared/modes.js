@@ -6,10 +6,10 @@ export const MODES = [
     id: 'scalping',
     label: 'Scalping',
     description: 'Target kecil, SL ketat, cocok untuk TF kecil.',
-    timeframes: ['M5', 'M15'],
-    defaultTimeframe: 'M15',
+    timeframes: ['M1', 'M5'], // <-- HANYA M1 & M5
+    defaultTimeframe: 'M5',   // Default M5
     atrMultiplierSL: 1.2,
-    rrTargets: [1, 2, 3],   // RR untuk TP1, TP2, TP3
+    rrTargets: [1, 2, 3],
   },
   {
     id: 'intraday',
@@ -31,7 +31,7 @@ export const MODES = [
   },
 ];
 
-export const DEFAULT_MODE = 'intraday';
+export const DEFAULT_MODE = 'scalping'; // <-- DEFAULT MODE SCALPING
 
 export const MODE_IDS = MODES.map((m) => m.id);
 
