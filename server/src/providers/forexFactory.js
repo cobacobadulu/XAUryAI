@@ -1,42 +1,71 @@
 // server/src/providers/forexFactory.js
+// Mengambil jadwal rilis berita ekonomi dari FRED (Federal Reserve).
 import { requestWithTimeout } from './fallback.js';
 
-const FMP_API_KEY = process.env.FMP_API_KEY || '';
-// URL BARU: Menggunakan endpoint stable, bukan api/v3 lagi
-const FMP_URL = 'https://financialmodelingprep.com/stable/economic-calendar';
+const FRED_API_KEY = process.env.FRED_API_KEY || '';
+const FRED_BASE = 'https://api.stlouisfed.org/fred';
+
+// Daftar Series ID FRED untuk indikator ekonomi AS (High Impact untuk Emas)
+const HIGH_IMPACT_SERIES = [
+  { id: 'CPIAUCSL', name: 'Consumer Price Index (CPI)' },
+  { id: 'PPIACO', name: 'Producer Price Index (PPI)' },
+  { id: 'PAYEMS', name: 'Nonfarm Payrolls (NFP)' },
+  { id: 'PCEPI', name: 'PCE Price Index' },
+  { id: 'GDP', name: 'Gross Domestic Product (GDP)' },
+  { id: 'UNRATE', name: 'Unemployment Rate' },
+  { id: 'RSAFS', name: 'Retail Sales' },
+];
 
 export async function fetchForexFactoryNews() {
-  if (!FMP_API_KEY) {
-    throw new Error('FMP_API_KEY belum diatur.');
+  if (!FRED_API_KEY) {
+    throw new Error('FRED_API_KEY belum diatur di Environment Variables.');
   }
 
-  const today = new Date();
-  const toDate = new Date();
-  toDate.setDate(today.getDate() + 3);
+  const events = [];
 
-  const fromStr = today.toISOString().split('T')[0];
-  const toStr = toDate.toISOString().split('T')[0];
+  // Ambil data dari setiap series secara berurutan
+  for (const series of HIGH_IMPACT_SERIES) {
+    try {
+      // 1. Ambil data historis (untuk mendapatkan nilai terakhir & sebelumnya)
+      const obsUrl = `${FRED_BASE}/series/observations?series_id=${series.id}&api_key=${FRED_API_KEY}&file_type=json&sort_order=desc&limit=2`;
+      const obsRes = await requestWithTimeout(obsUrl, { headers: { 'User-Agent': 'XAUryAI/1.0' } });
+      const obsJson = await obsRes.json();
+      
+      if (obsJson.observations && obsJson.observations.length > 0) {
+        const latest = obsJson.observations[0];
+        const prev = obsJson.observations[1] || { value: latest.value };
 
-  // Gunakan parameter 'from' dan 'to' sesuai dokumentasi baru
-  const url = `${FMP_URL}?from=${fromStr}&to=${toStr}&apikey=${FMP_API_KEY}`;
+        // 2. Ambil jadwal rilis (release date)
+        const releaseUrl = `${FRED_BASE}/series/release?series_id=${series.id}&api_key=${FRED_API_KEY}&file_type=json`;
+        const releaseRes = await requestWithTimeout(releaseUrl, { headers: { 'User-Agent': 'XAUryAI/1.0' } });
+        const releaseJson = await releaseRes.json();
 
-  try {
-    const res = await requestWithTimeout(url, { headers: { 'User-Agent': 'XAUryAI/1.0' } });
-    
-    if (!res.ok) {
-      throw new Error(`FMP HTTP ${res.status}`);
+        // Ambil tanggal rilis terbaru dari metadata (jika ada)
+        let releaseDate = new Date().toISOString();
+        if (releaseJson.releases && releaseJson.releases.length > 0) {
+           // FRED tidak selalu memberikan tanggal rilis mendatang dengan mudah via API gratis,
+           // Jadi kita gunakan tanggal observasi terakhir sebagai acuan.
+           releaseDate = new Date(latest.date).toISOString();
+        }
+
+        events.push({
+          id: series.id,
+          time: releaseDate,
+          currency: 'USD',
+          title: series.name,
+          impact: 'high',
+          actual: latest.value,     // Nilai rilis terbaru
+          forecast: prev.value,     // Kita gunakan nilai sebelumnya sebagai 'Forecast' untuk perbandingan
+          previous: prev.value,     // Nilai sebelumnya
+        });
+      }
+    } catch (err) {
+      console.error(`Gagal mengambil data FRED untuk ${series.id}:`, err.message);
+      // Lanjut ke series berikutnya jika satu gagal
     }
-
-    const data = await res.json();
-
-    if (!Array.isArray(data)) {
-      throw new Error('Format data dari FMP bukan Array.');
-    }
-
-    return data;
-  } catch (err) {
-    throw new Error(`Gagal FMP: ${err.message}`);
   }
+
+  return events;
 }
 
-export { FMP_URL as FOREX_FACTORY_BASE };
+export { FRED_BASE as FOREX_FACTORY_BASE };
