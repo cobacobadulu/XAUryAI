@@ -4,7 +4,7 @@ import { MODES, DEFAULT_MODE, getMode } from '../../../shared/modes.js';
 import { PAIR } from '../../../shared/types.js';
 
 export const APP_NAME = 'XAUryAI';
-export const APP_TAGLINE = 'Gold Trading Dashboard';
+export const APP_TAGLINE = 'Gold Trading';
 
 export const SYMBOL = PAIR; // 'XAUUSD'
 
