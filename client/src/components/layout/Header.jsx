@@ -3,12 +3,10 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { NAV_ITEMS } from '../../lib/constants.js';
 import { formatTime } from '../../lib/formatters.js';
-import { useMarketData } from '../../hooks/useMarketData.js';
 import ThemeToggle from './ThemeToggle.jsx';
 
 export default function Header() {
   const location = useLocation();
-  const { connected } = useMarketData();
   const [now, setNow] = useState(new Date());
 
   useEffect(() => {
@@ -31,21 +29,8 @@ export default function Header() {
         </p>
       </div>
 
-      {/* Kanan: jam + status + theme toggle */}
+      {/* Kanan: jam + theme toggle (Status koneksi dihapus) */}
       <div className="flex items-center gap-3 md:gap-4">
-        {/* Status koneksi */}
-        <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg border border-dark-border bg-white/5">
-          <span
-            className={[
-              'w-1.5 h-1.5 rounded-full',
-              connected ? 'bg-buy animate-pulse-live' : 'bg-sell',
-            ].join(' ')}
-          />
-          <span className="text-[11px] text-gray-400">
-            {connected ? 'Live' : 'Offline'}
-          </span>
-        </div>
-
         {/* Jam */}
         <div className="price-mono text-sm text-gray-300 tabular-nums">
           {formatTime(now)}
