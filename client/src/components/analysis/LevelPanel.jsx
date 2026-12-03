@@ -1,5 +1,5 @@
 // client/src/components/analysis/LevelPanel.jsx
-// 5️⃣ Panel level harga: SL, TP1, TP2, TP3.
+// 5️⃣ Panel level harga: Hanya SL dan 1 TP.
 import { formatPrice, formatDistance } from '../../lib/formatters.js';
 
 const LEVEL_STYLES = {
@@ -11,33 +11,18 @@ const LEVEL_STYLES = {
     border: 'border-sell/40',
     badge: 'bg-sell/15 text-sell border-sell/40',
   },
-  TP1: {
-    label: 'TP1',
-    desc: 'Take Profit 1',
+  TP: {
+    label: 'TP',
+    desc: 'Take Profit',
     color: 'text-buy',
     bar: 'bg-buy/70',
     border: 'border-buy/30',
     badge: 'bg-buy/10 text-buy border-buy/30',
   },
-  TP2: {
-    label: 'TP2',
-    desc: 'Take Profit 2',
-    color: 'text-buy',
-    bar: 'bg-buy/85',
-    border: 'border-buy/40',
-    badge: 'bg-buy/15 text-buy border-buy/40',
-  },
-  TP3: {
-    label: 'TP3',
-    desc: 'Take Profit 3',
-    color: 'text-buy',
-    bar: 'bg-buy',
-    border: 'border-buy/50',
-    badge: 'bg-buy/20 text-buy border-buy/50',
-  },
 };
 
 export default function LevelPanel({ levels = [], direction }) {
+  // Jika tidak ada level (NEUTRAL), sembunyikan panel sepenuhnya
   if (!levels.length) {
     return (
       <div className="card-padded text-center text-sm text-gray-500">
@@ -46,10 +31,13 @@ export default function LevelPanel({ levels = [], direction }) {
     );
   }
 
-  // Urutkan: SL di bawah, TP naik — atau sesuai arah
-  const ordered = ['SL', 'TP1', 'TP2', 'TP3']
-    .map((key) => levels.find((l) => l.label === key))
+  // Hanya ambil SL dan TP dari data yang dikirim backend
+  const ordered = ['SL', 'TP']
+    .map((key) => levels.find((l) => l.label === key || (key === 'TP' && l.label === 'TP1')))
     .filter(Boolean);
+
+  // Jika karena suatu hal datanya kosong, jangan tampilkan apa-apa
+  if (ordered.length === 0) return null;
 
   const maxDistance = Math.max(...ordered.map((l) => Math.abs(l.distance) || 0), 1);
 
@@ -66,7 +54,9 @@ export default function LevelPanel({ levels = [], direction }) {
 
       <div className="space-y-2">
         {ordered.map((lvl) => {
-          const style = LEVEL_STYLES[lvl.label] ?? LEVEL_STYLES.TP1;
+          // Jika label dari backend masih TP1, kita paksa pakai style TP
+          const styleKey = lvl.label === 'SL' ? 'SL' : 'TP';
+          const style = LEVEL_STYLES[styleKey];
           const pct = Math.min(100, (Math.abs(lvl.distance) / maxDistance) * 100);
 
           return (
