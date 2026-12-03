@@ -103,8 +103,7 @@ export default function AiNews() {
 
       {/* Catatan */}
       <div className="card-padded text-[11px] text-gray-500 leading-relaxed">
-        <span className="text-gold font-semibold">Tips:</span> AI News menganalisis data fundamental (Forecast vs Previous) dari berita High Impact. Sinyal BUY/SELL muncul minimal 20 menit sebelum berita rilis.
-      </div>
+      <span className="text-gold font-semibold">Tips:</span> AI News analyzes fundamental data (Forecast vs Previous) from High Impact events, generating BUY/SELL signals up to 20 minutes before the release.
     </div>
   );
 }
