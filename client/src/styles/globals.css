@@ -1,1 +1,105 @@
+/* client/src/styles/globals.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
+/* ===== Base ===== */
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: #0a0a0a;
+  color: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Scrollbar elegan */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+::-webkit-scrollbar-thumb {
+  background: #1f1f23;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2a2a30;
+}
+
+/* ===== Komponen reusable ===== */
+@layer components {
+  /* Kartu glassmorphism */
+  .card {
+    @apply bg-dark-card/70 backdrop-blur-md border border-dark-border rounded-2xl;
+  }
+
+  .card-padded {
+    @apply card p-4 md:p-5;
+  }
+
+  /* Tombol dasar */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150 select-none;
+  }
+
+  .btn-ghost {
+    @apply btn bg-white/5 hover:bg-white/10 border border-dark-border text-gray-300;
+  }
+
+  .btn-gold {
+    @apply btn bg-gold text-black hover:bg-gold-light shadow-glow-sm;
+  }
+
+  /* Chip / pill (TF, mode, filter) */
+  .chip {
+    @apply px-3 py-1.5 rounded-lg text-xs font-semibold border border-dark-border bg-white/5 text-gray-400 transition-all duration-150 cursor-pointer;
+  }
+
+  .chip:hover {
+    @apply bg-white/10 text-white;
+  }
+
+  .chip-active {
+    @apply bg-gold text-black border-gold shadow-glow-sm;
+  }
+
+  /* Badge sinyal */
+  .badge-buy {
+    @apply bg-buy/15 text-buy border border-buy/40;
+  }
+
+  .badge-sell {
+    @apply bg-sell/15 text-sell border border-sell/40;
+  }
+
+  /* Teks harga monospace */
+  .price-mono {
+    @apply font-mono tabular-nums tracking-tight;
+  }
+}
+
+/* ===== Util animasi ===== */
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .glass {
+    background: rgba(17, 17, 19, 0.6);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}
