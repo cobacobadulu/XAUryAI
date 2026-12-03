@@ -1,7 +1,9 @@
 // client/src/components/market/LiveChart.jsx
 import { useEffect, useRef, useState } from 'react';
 
-const TV_SYMBOL = 'OANDA:XAUUSD';
+// DIUBAH: Menggunakan TVC:GOLD (Gold Spot murni dari TradingView)
+// Jika ingin kembali ke OANDA, tinggal ganti menjadi 'OANDA:XAUUSD'
+const TV_SYMBOL = 'TVC:GOLD'; 
 const CONTAINER_ID = 'tv-xauusd-chart';
 
 export default function LiveChart({ height = '100%' }) {
