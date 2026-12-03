@@ -60,32 +60,46 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ success: false, error: err.message || 'Internal error' });
 });
 
-// HTTP + WebSocket
-const server = http.createServer(app);
-attachWebSocket(server);
+// ==========================================
+// KONFIGURASI LINGKUNGAN (LOKAL vs VERCEL)
+// ==========================================
 
-// Scheduler push harga & news via broadcast
-startScheduler({ broadcast });
+// Deteksi apakah sedang berjalan di Vercel
+const isVercel = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
 
-server.listen(PORT, () => {
-  console.log(`[server] XAUryAI API berjalan di http://localhost:${PORT}`);
-  console.log(`[server] CORS origin: ${CLIENT_ORIGIN.join(', ')}`);
-});
+if (!isVercel) {
+  // --- MODE LOKAL ---
+  // Hanya jalankan server HTTP, WebSocket, dan Scheduler jika di komputer lokal
+  const server = http.createServer(app);
+  
+  attachWebSocket(server);
+  startScheduler({ broadcast });
 
-// Graceful shutdown
-function shutdown(signal) {
-  console.log(`\n[server] Menerima ${signal}, mematikan...`);
-  stopScheduler();
-  closeWebSocket();
-  server.close(() => {
-    console.log('[server] Ditutup dengan bersih.');
-    process.exit(0);
+  server.listen(PORT, () => {
+    console.log(`[server] XAUryAI API berjalan di http://localhost:${PORT}`);
+    console.log(`[server] CORS origin: ${CLIENT_ORIGIN.join(', ')}`);
   });
-  // Force exit jika macet
-  setTimeout(() => process.exit(1), 5000);
+
+  // Graceful shutdown untuk lokal
+  function shutdown(signal) {
+    console.log(`\n[server] Menerima ${signal}, mematikan...`);
+    stopScheduler();
+    closeWebSocket();
+    server.close(() => {
+      console.log('[server] Ditutup dengan bersih.');
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 5000);
+  }
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+} else {
+  // --- MODE VERCEL (SERVERLESS) ---
+  // Jangan jalankan app.listen(). Biarkan Vercel yang menangani.
+  // Scheduler & WebSocket tidak dijalankan karena akan dimatikan otomatis oleh Vercel.
+  console.log('[server] Running on Vercel as Serverless Function.');
 }
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-
+// WAJIB: Export instance app untuk Vercel
 export default app;
