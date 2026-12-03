@@ -1,120 +1,78 @@
 // server/src/providers/forexFactory.js
-// Scraper kalender ekonomi ForexFactory (publik, tanpa API key).
-// Sumber: https://www.forexfactory.com/calendar
-// Catatan: hormati robots.txt, gunakan cache & interval wajar.
+// Mengambil kalender ekonomi menggunakan API Financial Modeling Prep (FMP).
 import { requestWithTimeout } from './fallback.js';
 
-const FF_URL = 'https://www.forexfactory.com/calendar';
-const BASE = 'https://www.forexfactory.com';
-
-function stripTags(html) {
-  return html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function mapImpact(cls = '') {
-  const c = cls.toLowerCase();
-  if (c.includes('high') || c.includes('red') || c.includes('ff-red')) return 'high';
-  if (c.includes('medium') || c.includes('ora') || c.includes('yel')) return 'medium';
-  return 'low';
-}
+// Kita tetap menggunakan nama file ini agar tidak perlu mengubah import di file lain.
+// API Key diambil dari Environment Variable Vercel.
+const FMP_API_KEY = process.env.FMP_API_KEY || '';
+const FMP_URL = 'https://financialmodelingprep.com/api/v3/economic_calendar';
 
 /**
- * Parse HTML kalender ForexFactory menjadi array NewsEvent.
- * @param {string} html
- * @returns {Array<object>}
- */
-export function parseForexFactory(html) {
-  const events = [];
-
-  // Setiap baris event punya class "calendar__row"
-  const rowRegex = /<tr[^>]*class="[^"]*calendar__row[^"]*"[^>]*>([\s\S]*?)<\/tr>/gi;
-  let rowMatch;
-  let index = 0;
-
-  while ((rowMatch = rowRegex.exec(html)) !== null) {
-    const row = rowMatch[1];
-
-    const dateAttr = row.match(/data-timestamp="(\d+)"/i)?.[1];
-    const timeRaw = stripTags(row.match(/calendar__time[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
-    const currency = stripTags(row.match(/calendar__currency[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
-    const title = stripTags(row.match(/calendar__event-title[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
-    const impactCls = row.match(/calendar__impact[\s\S]*?class="([^"]+)"/i)?.[1] ?? '';
-    const actual = stripTags(row.match(/calendar__actual[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
-    const forecast = stripTags(row.match(/calendar__forecast[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
-    const previous = stripTags(row.match(/calendar__previous[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
-
-    if (!title) continue;
-
-    // Tentukan timestamp event
-    let time;
-    if (dateAttr && /^\d+$/.test(dateAttr)) {
-      time = new Date(Number(dateAttr) * 1000).toISOString();
-    } else if (timeRaw && /^\d{1,2}:\d{2}/.test(timeRaw)) {
-      const today = new Date();
-      const [h, m] = timeRaw.split(':').map((n) => parseInt(n, 10));
-      today.setHours(h || 0, m || 0, 0, 0);
-      time = today.toISOString();
-    } else {
-      time = new Date().toISOString();
-    }
-
-    events.push({
-      id: `ff-${index++}-${currency}-${title.slice(0, 12)}`,
-      time,
-      currency: currency || '—',
-      title,
-      impact: mapImpact(impactCls),
-      actual: actual || '',
-      forecast: forecast || '',
-      previous: previous || '',
-    });
-  }
-
-  return events;
-}
-
-/**
- * Ambil & parse kalender. Coba minggu ini, fallback ke minggu depan.
- * @returns {Promise<Array<object>>}
+ * Ambil data kalender ekonomi dari FMP.
+ * Kita hanya mengambil data untuk hari ini dan besok.
  */
 export async function fetchForexFactoryNews() {
-  const urls = [
-    `${FF_URL}?week=this`,
-    `${FF_URL}?week=next`,
-  ];
-
-  let lastError = null;
-  for (const url of urls) {
-    try {
-      const res = await requestWithTimeout(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (compatible; XAUryAI/1.0; +https://github.com/your-user/XAUryAI)',
-          Accept: 'text/html,application/xhtml+xml',
-        },
-      });
-      if (!res.ok) throw new Error(`ForexFactory HTTP ${res.status}`);
-      const html = await res.text();
-      const events = parseForexFactory(html);
-      if (events.length) {
-        // Urutkan berdasarkan waktu
-        events.sort((a, b) => new Date(a.time) - new Date(b.time));
-        return events;
-      }
-      throw new Error('ForexFactory: tidak ada event terparsing');
-    } catch (err) {
-      lastError = err;
-    }
+  if (!FMP_API_KEY) {
+    throw new Error('FMP_API_KEY belum diatur di Environment Variables Vercel.');
   }
 
-  throw lastError ?? new Error('Gagal mengambil kalender ForexFactory');
+  // Ambil tanggal hari ini dan besok (format YYYY-MM-DD)
+  const today = new Date();
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  const fromDate = today.toISOString().split('T')[0];
+  const toDate = tomorrow.toISOString().split('T')[0];
+
+  const url = `${FMP_URL}?from=${fromDate}&to=${toDate}&apikey=${FMP_API_KEY}`;
+
+  try {
+    const res = await requestWithTimeout(url, {
+      headers: { 'User-Agent': 'XAUryAI/1.0' },
+    });
+
+    if (!res.ok) throw new Error(`FMP HTTP ${res.status}`);
+
+    const data = await res.json();
+
+    if (!Array.isArray(data)) {
+      throw new Error('Format data dari FMP tidak valid.');
+    }
+
+    // Filter dan map data agar sesuai dengan format frontend kita
+    const events = data
+      .filter((event) => {
+        // Kita hanya peduli pada berita dengan mata uang USD dan dampak High/Medium
+        const isUSD = event.currency === 'USD';
+        const isHighImpact = event.impact === 'High' || event.impact === 'Medium';
+        // Pastikan event memiliki waktu yang valid
+        return isUSD && isHighImpact && event.date;
+      })
+      .map((event, index) => {
+        // Tentukan tingkat dampak
+        let impactLevel = 'low';
+        if (event.impact === 'High') impactLevel = 'high';
+        else if (event.impact === 'Medium') impactLevel = 'medium';
+
+        return {
+          id: `fmp-${index}-${event.event}`,
+          time: new Date(event.date).toISOString(),
+          currency: event.currency,
+          title: event.event,
+          impact: impactLevel,
+          actual: event.actual?.toString() || '',
+          forecast: event.estimate?.toString() || '', // FMP menggunakan 'estimate' untuk forecast
+          previous: event.previous?.toString() || '',
+        };
+      });
+
+    // Urutkan berdasarkan waktu
+    events.sort((a, b) => new Date(a.time) - new Date(b.time));
+    return events;
+
+  } catch (err) {
+    throw new Error(`Gagal mengambil kalender dari FMP: ${err.message}`);
+  }
 }
 
-export { BASE as FOREX_FACTORY_BASE };
+export { FMP_URL as FOREX_FACTORY_BASE };
