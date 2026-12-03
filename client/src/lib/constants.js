@@ -10,9 +10,14 @@ export const SYMBOL = PAIR; // 'XAUUSD'
 
 export { TIMEFRAMES, DEFAULT_TIMEFRAME, MODES, DEFAULT_MODE, getMode };
 
-// Endpoint API (diproksi Vite ke backend saat dev)
-export const API_BASE = '/api';
-export const WS_URL = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/ws`;
+// Endpoint API: 
+// Di lokal akan memakai '/api' (karena ada proxy Vite).
+// Di Vercel akan memakai nilai dari VITE_API_URL.
+export const API_BASE = import.meta.env.VITE_API_URL || '/api';
+
+// WebSocket: Dikosongkan karena Vercel tidak mendukung WS.
+// Sistem akan otomatis beralih menggunakan fallback polling.
+export const WS_URL = '';
 
 // Interval polling fallback (ms)
 export const POLL_INTERVAL_MARKET = 5000;
