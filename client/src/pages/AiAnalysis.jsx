@@ -1,29 +1,17 @@
 // client/src/pages/AiAnalysis.jsx
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import RealtimePriceBar from '../components/analysis/RealtimePriceBar.jsx';
-import TimeframeSelector from '../components/analysis/TimeframeSelector.jsx';
-import ModeSelector from '../components/analysis/ModeSelector.jsx';
 import SignalCard from '../components/analysis/SignalCard.jsx';
 import LevelPanel from '../components/analysis/LevelPanel.jsx';
 import RiskRewardPanel from '../components/analysis/RiskRewardPanel.jsx';
 import { useSignal } from '../hooks/useSignal.js';
-import { getMode, DEFAULT_TIMEFRAME, DEFAULT_MODE } from '../lib/constants.js';
 
 export default function AiAnalysis() {
-  const [timeframe, setTimeframe] = useState(DEFAULT_TIMEFRAME);
-  const [mode, setMode] = useState(DEFAULT_MODE);
+  // Mengunci Timeframe dan Mode
+  const [timeframe] = useState('M5');
+  const [mode] = useState('scalping');
 
   const { signal, loading, error, refresh } = useSignal(timeframe, mode);
-
-  const allowedTfs = useMemo(() => getMode(mode)?.timeframes ?? [], [mode]);
-
-  const handleModeChange = (newMode) => {
-    setMode(newMode);
-    const allowed = getMode(newMode)?.timeframes ?? [];
-    if (allowed.length && !allowed.includes(timeframe)) {
-      setTimeframe(getMode(newMode)?.defaultTimeframe ?? allowed[0]);
-    }
-  };
 
   return (
     // Tambahan pb-24 agar bagian bawah tidak tertutup menu navbar di HP
@@ -31,19 +19,7 @@ export default function AiAnalysis() {
       {/* 1️⃣ Harga realtime */}
       <RealtimePriceBar />
 
-      {/* 2️⃣ Timeframe */}
-      <TimeframeSelector value={timeframe} onChange={setTimeframe} />
-
-      {/* 3️⃣ Mode */}
-      <ModeSelector value={mode} onChange={handleModeChange} />
-
-      {/* Hint TF */}
-      {allowedTfs.length > 0 && (
-        <div className="text-[11px] text-gray-500 px-1">
-          Mode <span className="text-gold font-semibold">{mode}</span> disarankan pada{' '}
-          <span className="text-gray-300">{allowedTfs.join(' / ')}</span>.
-        </div>
-      )}
+      {/* 2️⃣ & 3️⃣ Timeframe & Mode Selector DIHAPUS */}
 
       {/* Error sinyal */}
       {error && (
