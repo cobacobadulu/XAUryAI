@@ -1,171 +1,108 @@
-// server/src/analysis/indicators.js
-// Indikator teknikal dasar — dihitung manual, tanpa library berbayar.
+// server/src/analysis/signalEngine.js
+import { computeIndicators } from './indicators.js';
+import { buildTpSl } from './tpSlCalculator.js';
+import { getMode } from '../../../shared/modes.js';
 
-/**
- * Simple Moving Average.
- * @param {number[]} values
- * @param {number} period
- * @returns {number[]} array SMA (panjang = values.length - period + 1)
- */
-export function sma(values, period) {
-  if (!Array.isArray(values) || values.length < period || period <= 0) return [];
-  const out = [];
-  let sum = 0;
-  for (let i = 0; i < values.length; i++) {
-    sum += values[i];
-    if (i >= period) sum -= values[i - period];
-    if (i >= period - 1) out.push(sum / period);
-  }
-  return out;
-}
+export function decideDirection(ind) {
+  const { price, ema20, ema50, rsi14, support, resistance } = ind;
 
-/**
- * Exponential Moving Average.
- * @param {number[]} values
- * @param {number} period
- * @returns {number[]}
- */
-export function ema(values, period) {
-  if (!Array.isArray(values) || values.length < period || period <= 0) return [];
-  const k = 2 / (period + 1);
-  const out = [];
-  let prev = values.slice(0, period).reduce((a, b) => a + b, 0) / period;
-  out.push(prev);
-  for (let i = period; i < values.length; i++) {
-    prev = values[i] * k + prev * (1 - k);
-    out.push(prev);
-  }
-  return out;
-}
-
-/**
- * Relative Strength Index (Wilder).
- * @param {number[]} values (harga close)
- * @param {number} period (default 14)
- * @returns {number[]}
- */
-export function rsi(values, period = 14) {
-  if (!Array.isArray(values) || values.length <= period) return [];
-  const gains = [];
-  const losses = [];
-  for (let i = 1; i < values.length; i++) {
-    const diff = values[i] - values[i - 1];
-    gains.push(Math.max(0, diff));
-    losses.push(Math.max(0, -diff));
+  if ([price, ema20, ema50, rsi14].some((v) => v === null || v === undefined)) {
+    return { direction: 'NEUTRAL', confidence: 0, reason: 'Indikator dasar belum lengkap' };
   }
 
-  let avgGain = gains.slice(0, period).reduce((a, b) => a + b, 0) / period;
-  let avgLoss = losses.slice(0, period).reduce((a, b) => a + b, 0) / period;
+  // PERBAIKAN: support & resistance adalah Array. 
+  // Kita ambil nilai pertamanya (paling dekat dengan harga).
+  // Jika Array kosong (tidak ada S&R), kita beri jarak aman dari harga.
+  const nearestSupport = (Array.isArray(support) && support.length > 0) ? support[0] : price - 5;
+  const nearestResistance = (Array.isArray(resistance) && resistance.length > 0) ? resistance[0] : price + 5;
 
-  const out = [];
-  const calc = () => {
-    if (avgLoss === 0) return 100;
-    const rs = avgGain / avgLoss;
-    return 100 - 100 / (1 + rs);
-  };
-  out.push(calc());
+  const isUptrend = price > ema20 && ema20 > ema50;
+  const isDowntrend = price < ema20 && ema20 < ema50;
 
-  for (let i = period; i < gains.length; i++) {
-    avgGain = (avgGain * (period - 1) + gains[i]) / period;
-    avgLoss = (avgLoss * (period - 1) + losses[i]) / period;
-    out.push(calc());
-  }
-  return out;
-}
+  const distToRes = Math.abs(nearestResistance - price);
+  const distToSup = Math.abs(price - nearestSupport);
+  
+  // Threshold jarak (0.2% dari harga saat ini)
+  const isNearResistance = distToRes < (price * 0.002); 
+  const isNearSupport = distToSup < (price * 0.002);
 
-/**
- * Average True Range (Wilder).
- * @param {Array<{high:number, low:number, close:number}>} candles
- * @param {number} period (default 14)
- * @returns {number[]}
- */
-export function atr(candles, period = 14) {
-  if (!Array.isArray(candles) || candles.length <= period) return [];
-  const trs = [];
-  for (let i = 0; i < candles.length; i++) {
-    const c = candles[i];
-    if (i === 0) {
-      trs.push(c.high - c.low);
-    } else {
-      const prevClose = candles[i - 1].close;
-      trs.push(
-        Math.max(
-          c.high - c.low,
-          Math.abs(c.high - prevClose),
-          Math.abs(c.low - prevClose)
-        )
-      );
-    }
+  let score = 50;
+  let reason = '';
+
+  // SKENARIO SELL
+  if (isDowntrend || (isNearResistance && rsi14 > 60)) {
+    score += 20;
+    if (isNearResistance) score += 15;
+    if (rsi14 > 60) score += 10;
+    
+    reason = isNearResistance 
+      ? `Resistance ditolak di ${nearestResistance.toFixed(2)}, RSI (${rsi14.toFixed(1)})`
+      : `Tren turun terkonfirmasi, RSI ${rsi14.toFixed(1)}`;
+      
+    return { direction: 'SELL', confidence: Math.min(100, score), reason };
   }
 
-  const out = [];
-  let prev = trs.slice(0, period).reduce((a, b) => a + b, 0) / period;
-  out.push(prev);
-  for (let i = period; i < trs.length; i++) {
-    prev = (prev * (period - 1) + trs[i]) / period;
-    out.push(prev);
-  }
-  return out;
-}
-
-/**
- * Support & Resistance sederhana dari swing high/low.
- * @param {Array<{high:number, low:number}>} candles
- * @param {number} lookback (default 20)
- * @returns {{ support: number[], resistance: number[] }}
- */
-export function supportResistance(candles, lookback = 20) {
-  if (!Array.isArray(candles) || candles.length < lookback * 2) {
-    return { support: [], resistance: [] };
+  // SKENARIO BUY
+  if (isUptrend || (isNearSupport && rsi14 < 40)) {
+    score += 20;
+    if (isNearSupport) score += 15;
+    if (rsi14 < 40) score += 10;
+    
+    reason = isNearSupport
+      ? `Support memantul di ${nearestSupport.toFixed(2)}, RSI (${rsi14.toFixed(1)})`
+      : `Tren naik terkonfirmasi, RSI ${rsi14.toFixed(1)}`;
+      
+    return { direction: 'BUY', confidence: Math.min(100, score), reason };
   }
 
-  const support = [];
-  const resistance = [];
-
-  for (let i = lookback; i < candles.length - lookback; i++) {
-    const window = candles.slice(i - lookback, i + lookback + 1);
-    const c = candles[i];
-    const isHigh = window.every((w) => w.high <= c.high);
-    const isLow = window.every((w) => w.low >= c.low);
-    if (isHigh) resistance.push(c.high);
-    if (isLow) support.push(c.low);
-  }
-
-  // Ambil beberapa level terdekat dari harga terakhir
-  const lastPrice = candles[candles.length - 1].close;
-  const nearest = (arr, dir) =>
-    [...new Set(arr.map((n) => +n.toFixed(2)))]
-      .sort((a, b) => (dir === 'up' ? a - b : b - a))
-      .filter((n) => (dir === 'up' ? n > lastPrice : n < lastPrice))
-      .slice(0, 3);
-
+  // NEUTRAL
   return {
-    support: nearest(support, 'down'),
-    resistance: nearest(resistance, 'up'),
+    direction: 'NEUTRAL',
+    confidence: 40,
+    reason: `Konsolidasi di area S: ${nearestSupport.toFixed(0)} / R: ${nearestResistance.toFixed(0)}`,
   };
 }
 
-/**
- * Ringkasan indikator untuk engine sinyal.
- * @param {Array<{open:number, high:number, low:number, close:number}>} candles
- */
-export function computeIndicators(candles) {
-  const closes = candles.map((c) => c.close);
-  const ema20 = ema(closes, 20);
-  const ema50 = ema(closes, 50);
-  const rsi14 = rsi(closes, 14);
-  const atr14 = atr(candles, 14);
-  const sr = supportResistance(candles, 20);
+export function buildSignal({ candles, timeframe, mode }) {
+  if (!Array.isArray(candles) || candles.length < 55) return null;
 
-  const last = (arr) => (arr.length ? arr[arr.length - 1] : null);
+  const ind = computeIndicators(candles);
+  const decision = decideDirection(ind);
+  const modeCfg = getMode(mode);
 
-  return {
-    price: closes[closes.length - 1] ?? null,
-    ema20: last(ema20),
-    ema50: last(ema50),
-    rsi14: last(rsi14),
-    atr14: last(atr14),
-    support: sr.support,
-    resistance: sr.resistance,
+  const base = {
+    direction: decision.direction,
+    timeframe,
+    mode,
+    entry: ind.price,
+    confidence: decision.confidence,
+    reason: decision.reason,
+    timestamp: Date.now(),
+    indicators: {
+      ema20: ind.ema20,
+      ema50: ind.ema50,
+      rsi14: ind.rsi14,
+      atr14: ind.atr14,
+      // Simpan sebagai array untuk referensi frontend
+      support: ind.support, 
+      resistance: ind.resistance,
+    },
   };
+
+  if (decision.direction === 'NEUTRAL' || !ind.atr14) {
+    return { ...base, levels: [], riskReward: [] };
+  }
+
+  const atrMultiplier = modeCfg?.atrMultiplierSL ?? 1.5;
+  const rrTargets = modeCfg?.rrTargets ?? [1, 2, 3];
+
+  const { levels, riskReward } = buildTpSl({
+    entry: ind.price,
+    direction: decision.direction,
+    atr: ind.atr14,
+    atrMultiplier,
+    rrTargets,
+  });
+
+  return { ...base, levels, riskReward };
 }
