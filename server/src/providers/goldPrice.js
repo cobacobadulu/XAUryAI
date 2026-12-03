@@ -1,58 +1,31 @@
 // server/src/providers/goldPrice.js
-// Ambil harga XAUUSD dari endpoint publik (tanpa API key).
-// Sumber utama: Stooq (CSV) — cadangan: Yahoo Finance (query1).
+// Ambil harga XAUUSD (Gold Spot) dari Yahoo Finance.
 import { requestWithTimeout } from './fallback.js';
 
-const STOOQ_URL = 'https://stooq.com/q/l/?s=xauusd&f=sd2t2ohlcv&h&e=csv';
+// Simbol XAUUSD=X adalah Gold Spot (lebih mirip TradingView)
 const YAHOO_URL =
-  'https://query1.finance.yahoo.com/v8/finance/chart/GC=F?interval=1m&range=1d';
-
-function parseStooqCsv(csv) {
-  const lines = csv.trim().split(/\r?\n/);
-  if (lines.length < 2) throw new Error('Stooq: CSV kosong');
-  const headers = lines[0].split(',');
-  const values = lines[1].split(',');
-  const row = Object.fromEntries(headers.map((h, i) => [h.trim(), values[i]?.trim()]));
-  const price = parseFloat(row.Close);
-  const open = parseFloat(row.Open);
-  if (!Number.isFinite(price)) throw new Error('Stooq: harga tidak valid');
-  const change = Number.isFinite(open) ? price - open : 0;
-  return {
-    pair: 'XAUUSD',
-    price,
-    open,
-    high: parseFloat(row.High) || price,
-    low: parseFloat(row.Low) || price,
-    change,
-    changePercent: open ? (change / open) * 100 : 0,
-    bid: price,
-    ask: price,
-    source: 'stooq',
-    timestamp: Date.now(),
-  };
-}
-
-async function fetchStooq() {
-  const res = await requestWithTimeout(STOOQ_URL, {
-    headers: { 'User-Agent': 'XAUryAI/1.0' },
-  });
-  if (!res.ok) throw new Error(`Stooq HTTP ${res.status}`);
-  const csv = await res.text();
-  return parseStooqCsv(csv);
-}
+  'https://query1.finance.yahoo.com/v8/finance/chart/XAUUSD=X?interval=1m&range=1d';
 
 async function fetchYahoo() {
   const res = await requestWithTimeout(YAHOO_URL, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (XAUryAI)' },
+    headers: { 
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' 
+    },
   });
+  
   if (!res.ok) throw new Error(`Yahoo HTTP ${res.status}`);
+  
   const json = await res.json();
   const result = json?.chart?.result?.[0];
   const meta = result?.meta;
+  
   const price = meta?.regularMarketPrice;
   const prevClose = meta?.chartPreviousClose ?? meta?.previousClose;
+  
   if (!Number.isFinite(price)) throw new Error('Yahoo: harga tidak valid');
+  
   const change = prevClose ? price - prevClose : 0;
+  
   return {
     pair: 'XAUUSD',
     price,
@@ -69,31 +42,21 @@ async function fetchYahoo() {
 }
 
 /**
- * Ambil harga XAUUSD dengan strategi fallback berlapis.
- * @returns {Promise<object>}
+ * Ambil harga XAUUSD.
  */
 export async function fetchGoldPrice() {
-  const providers = [fetchStooq, fetchYahoo];
-  let lastError = null;
-  for (const fn of providers) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastError = err;
-    }
-  }
-  throw lastError ?? new Error('Semua sumber harga gagal');
+  return await fetchYahoo();
 }
 
 /**
  * Ambil beberapa quote sederhana (untuk ticker).
- * Catatan: hanya XAUUSD yang real; simbol lain diberi placeholder
- * agar ticker tetap hidup tanpa API key tambahan.
  */
 export async function fetchQuotes(symbols = ['XAUUSD']) {
   const gold = await fetchGoldPrice().catch(() => null);
   return symbols.map((s) => {
-    if (s === 'XAUUSD' && gold) return { symbol: s, price: gold.price, changePercent: gold.changePercent };
+    if (s === 'XAUUSD' && gold) {
+      return { symbol: s, price: gold.price, changePercent: gold.changePercent };
+    }
     return { symbol: s, price: null, changePercent: 0 };
   });
 }
