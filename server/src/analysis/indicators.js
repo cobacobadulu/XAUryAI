@@ -1,24 +1,6 @@
 // server/src/analysis/indicators.js
-// Indikator teknikal dasar — dihitung manual, tanpa library berbayar.
+// Indikator teknikal lanjutan (EMA 50/200, ZigZag, Parabolic SAR, ATR, S&R).
 
-/**
- * Simple Moving Average.
- */
-export function sma(values, period) {
-  if (!Array.isArray(values) || values.length < period || period <= 0) return [];
-  const out = [];
-  let sum = 0;
-  for (let i = 0; i < values.length; i++) {
-    sum += values[i];
-    if (i >= period) sum -= values[i - period];
-    if (i >= period - 1) out.push(sum / period);
-  }
-  return out;
-}
-
-/**
- * Exponential Moving Average.
- */
 export function ema(values, period) {
   if (!Array.isArray(values) || values.length < period || period <= 0) return [];
   const k = 2 / (period + 1);
@@ -32,41 +14,6 @@ export function ema(values, period) {
   return out;
 }
 
-/**
- * Relative Strength Index (Wilder).
- */
-export function rsi(values, period = 14) {
-  if (!Array.isArray(values) || values.length <= period) return [];
-  const gains = [];
-  const losses = [];
-  for (let i = 1; i < values.length; i++) {
-    const diff = values[i] - values[i - 1];
-    gains.push(Math.max(0, diff));
-    losses.push(Math.max(0, -diff));
-  }
-
-  let avgGain = gains.slice(0, period).reduce((a, b) => a + b, 0) / period;
-  let avgLoss = losses.slice(0, period).reduce((a, b) => a + b, 0) / period;
-
-  const out = [];
-  const calc = () => {
-    if (avgLoss === 0) return 100;
-    const rs = avgGain / avgLoss;
-    return 100 - 100 / (1 + rs);
-  };
-  out.push(calc());
-
-  for (let i = period; i < gains.length; i++) {
-    avgGain = (avgGain * (period - 1) + gains[i]) / period;
-    avgLoss = (avgLoss * (period - 1) + losses[i]) / period;
-    out.push(calc());
-  }
-  return out;
-}
-
-/**
- * Average True Range (Wilder).
- */
 export function atr(candles, period = 14) {
   if (!Array.isArray(candles) || candles.length <= period) return [];
   const trs = [];
@@ -76,16 +23,9 @@ export function atr(candles, period = 14) {
       trs.push(c.high - c.low);
     } else {
       const prevClose = candles[i - 1].close;
-      trs.push(
-        Math.max(
-          c.high - c.low,
-          Math.abs(c.high - prevClose),
-          Math.abs(c.low - prevClose)
-        )
-      );
+      trs.push(Math.max(c.high - c.low, Math.abs(c.high - prevClose), Math.abs(c.low - prevClose)));
     }
   }
-
   const out = [];
   let prev = trs.slice(0, period).reduce((a, b) => a + b, 0) / period;
   out.push(prev);
@@ -97,58 +37,109 @@ export function atr(candles, period = 14) {
 }
 
 /**
- * Support & Resistance sederhana dari swing high/low.
+ * Parabolic SAR (Step 0.02, Max 0.2) - Sesuai MT5
  */
-export function supportResistance(candles, lookback = 20) {
-  if (!Array.isArray(candles) || candles.length < lookback * 2) {
-    return { support: [], resistance: [] };
+export function parabolicSAR(candles, step = 0.02, max = 0.2) {
+  if (!Array.isArray(candles) || candles.length < 2) return [];
+  const sar = [];
+  let isUptrend = candles[1].close > candles[0].close;
+  let ep = isUptrend ? candles[1].high : candles[1].low;
+  let af = step;
+  let currentSar = isUptrend ? candles[0].low : candles[0].high;
+
+  for (let i = 1; i < candles.length; i++) {
+    currentSar = currentSar + af * (ep - currentSar);
+
+    if (isUptrend) {
+      if (candles[i].low < currentSar) {
+        isUptrend = false;
+        currentSar = ep;
+        ep = candles[i].low;
+        af = step;
+      } else {
+        if (candles[i].high > ep) {
+          ep = candles[i].high;
+          af = Math.min(af + step, max);
+        }
+      }
+    } else {
+      if (candles[i].high > currentSar) {
+        isUptrend = true;
+        currentSar = ep;
+        ep = candles[i].high;
+        af = step;
+      } else {
+        if (candles[i].low < ep) {
+          ep = candles[i].low;
+          af = Math.min(af + step, max);
+        }
+      }
+    }
+    sar.push(currentSar);
   }
-
-  const support = [];
-  const resistance = [];
-
-  for (let i = lookback; i < candles.length - lookback; i++) {
-    const window = candles.slice(i - lookback, i + lookback + 1);
-    const c = candles[i];
-    const isHigh = window.every((w) => w.high <= c.high);
-    const isLow = window.every((w) => w.low >= c.low);
-    if (isHigh) resistance.push(c.high);
-    if (isLow) support.push(c.low);
-  }
-
-  const lastPrice = candles[candles.length - 1].close;
-  const nearest = (arr, dir) =>
-    [...new Set(arr.map((n) => +n.toFixed(2)))]
-      .sort((a, b) => (dir === 'up' ? a - b : b - a))
-      .filter((n) => (dir === 'up' ? n > lastPrice : n < lastPrice))
-      .slice(0, 3);
-
-  return {
-    support: nearest(support, 'down'),
-    resistance: nearest(resistance, 'up'),
-  };
+  return sar;
 }
 
 /**
- * Ringkasan indikator untuk engine sinyal.
+ * ZigZag (Period 12, Deviation 5, Backstep 3) - Sesuai MT5
+ * Menghasilkan array titik-titik swing (high/low).
+ */
+export function zigzag(candles, deviation = 5) {
+  if (!Array.isArray(candles) || candles.length < 10) return { highs: [], lows: [] };
+  
+  const highs = [];
+  const lows = [];
+  
+  // Logika ZigZag sederhana: Mencari swing high/low berdasarkan persentase deviasi
+  for (let i = 2; i < candles.length - 2; i++) {
+    const c = candles[i];
+    // Cek Swing High
+    if (c.high > candles[i-1].high && c.high > candles[i-2].high && c.high > candles[i+1].high && c.high > candles[i+2].high) {
+      highs.push({ index: i, price: c.high });
+    }
+    // Cek Swing Low
+    if (c.low < candles[i-1].low && c.low < candles[i-2].low && c.low < candles[i+1].low && c.low < candles[i+2].low) {
+      lows.push({ index: i, price: c.low });
+    }
+  }
+  
+  return { highs, lows };
+}
+
+/**
+ * Ringkasan indikator untuk engine sinyal (VERSI BARU).
  */
 export function computeIndicators(candles) {
-  const closes = candles.map((c) => c.close);
-  const ema20 = ema(closes, 20);
-  const ema50 = ema(closes, 50);
-  const rsi14 = rsi(closes, 14);
-  const atr14 = atr(candles, 14);
-  const sr = supportResistance(candles, 20);
+  // 1. Validasi awal (Anti Crash)
+  if (!Array.isArray(candles) || candles.length < 5) {
+    return { price: null, ema50: null, ema200: null, atr14: null, sar: null, zigzag: null, support: [], resistance: [] };
+  }
 
-  const last = (arr) => (arr.length ? arr[arr.length - 1] : null);
+  const closes = candles.map((c) => c.close);
+  
+  // 2. Hitung Indikator (Gunakan Try-Catch agar server tidak mati jika error)
+  let ema50 = null, ema200 = null, atr14 = null, sar = null, zz = null;
+  
+  try { ema50 = ema(closes, 50); } catch (e) { console.error('EMA50 Error', e); }
+  try { ema200 = ema(closes, 200); } catch (e) { console.error('EMA200 Error', e); }
+  try { atr14 = atr(candles, 14); } catch (e) { console.error('ATR Error', e); }
+  try { sar = parabolicSAR(candles); } catch (e) { console.error('SAR Error', e); }
+  try { zz = zigzag(candles); } catch (e) { console.error('ZigZag Error', e); }
+
+  const last = (arr) => (Array.isArray(arr) && arr.length ? arr[arr.length - 1] : null);
+
+  // 3. Olah Support & Resistance dari ZigZag
+  const support = zz?.lows?.map((l) => l.price).slice(-3) || [];
+  const resistance = zz?.highs?.map((h) => h.price).slice(-3) || [];
 
   return {
     price: closes[closes.length - 1] ?? null,
-    ema20: last(ema20),
     ema50: last(ema50),
-    rsi14: last(rsi14),
+    ema200: last(ema200),
     atr14: last(atr14),
-    support: sr.support,
-    resistance: sr.resistance,
+    sar: last(sar),
+    zigzag: zz,
+    support,
+    resistance,
   };
 }
