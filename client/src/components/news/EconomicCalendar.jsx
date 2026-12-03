@@ -17,7 +17,7 @@ export default function EconomicCalendar() {
             Kalender Ekonomi
           </div>
           <div className="text-sm font-semibold text-gray-200">
-            ForexFactory · Event Berdampak
+            Event Berdampak
           </div>
         </div>
         <NewsFilter value={impactFilter} onChange={setImpactFilter} />
