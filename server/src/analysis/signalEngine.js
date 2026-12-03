@@ -4,19 +4,18 @@ import { buildTpSl } from './tpSlCalculator.js';
 import { getMode } from '../../../shared/modes.js';
 
 export function decideDirection(ind, currentMarketPrice) {
-  const { price, ema50, ema200, atr14, sar, support, resistance } = ind;
+  const { price, ema50, atr14, sar, support, resistance } = ind;
 
   // 1. Validasi Data (Anti-Crash)
   if (price === null || ema50 === null || atr14 === null || sar === null) {
     return { 
       direction: 'NEUTRAL', 
       confidence: 0, 
-      reason: 'Data indikator (EMA/SAR/ATR) belum lengkap. Tunggu data terkumpul.', 
+      reason: 'Data indikator (EMA50/SAR/ATR) belum lengkap. Tunggu data terkumpul.', 
       entryPrice: currentMarketPrice 
     };
   }
 
-  // 2. Tentukan Nilai Support & Resistance Terdekat
   const currentSupport = (Array.isArray(support) && support.length > 0) ? support[support.length - 1] : currentMarketPrice - 10;
   const currentResistance = (Array.isArray(resistance) && resistance.length > 0) ? resistance[resistance.length - 1] : currentMarketPrice + 10;
 
@@ -25,58 +24,49 @@ export function decideDirection(ind, currentMarketPrice) {
   let reason = '';
   let entryPrice = currentMarketPrice;
 
-  // 3. Logika Konfluensi (EMA 50/200 + Parabolic SAR)
-  // EMA 50 > 200 = Tren Makro Naik (Bullish)
-  // Harga > EMA 50 = Tren Menengah Naik
-  // SAR di bawah harga = Momentum Naik
-  
-  const isMacroUptrend = ema200 !== null ? (ema50 > ema200) : true; // Jika EMA200 belum siap, abaikan
-  const isMacroDowntrend = ema200 !== null ? (ema50 < ema200) : true;
-
+  // 2. Logika Konfluensi Cepat (EMA 50 + SAR)
   const isPriceAboveEma50 = price > ema50;
   const isPriceBelowEma50 = price < ema50;
   
   const isSarBullish = sar < price; // SAR di bawah harga = Bullish
   const isSarBearish = sar > price; // SAR di atas harga = Bearish
 
-  // 4. Aturan Entry (Konfluensi)
-  const isStrongBuy = isMacroUptrend && isPriceAboveEma50 && isSarBullish;
-  const isStrongSell = isMacroDowntrend && isPriceBelowEma50 && isSarBearish;
+  const isStrongBuy = isPriceAboveEma50 && isSarBullish;
+  const isStrongSell = isPriceBelowEma50 && isSarBearish;
 
-  // 5. Deteksi Overextended (Jangan Buy di puncak, jangan Sell di dasar)
+  // 3. Deteksi Overextended (Jangan Buy di puncak, jangan Sell di dasar)
   const distanceToEma50 = Math.abs(price - ema50);
-  const maxDistance = atr14 * 2.0; // Toleransi 2x ATR
+  const maxDistance = atr14 * 2.0; 
   const isOverextended = distanceToEma50 > maxDistance;
 
   if (isStrongBuy) {
     if (isOverextended) {
       direction = 'NEUTRAL';
-      reason = `Tren Naik kuat, tapi harga terlalu jauh dari EMA50. Tunggu pullback.`;
+      reason = `Tren Naik, tapi harga terlalu jauh dari EMA50. Tunggu pullback.`;
     } else {
       direction = 'BUY';
-      confidence = 85; // Konfluensi 3 indikator = Confidence tinggi
+      confidence = 80; // Konfluensi EMA50 + SAR
       entryPrice = Math.min(currentMarketPrice, ema50 + (atr14 * 0.5)); 
-      reason = `Konfluensi Bullish: Harga > EMA50, SAR di bawah, Tren Makro Naik.`;
+      reason = `Konfluensi Bullish: Harga > EMA50, SAR di bawah harga.`;
     }
   } else if (isStrongSell) {
     if (isOverextended) {
       direction = 'NEUTRAL';
-      reason = `Tren Turun kuat, tapi harga terlalu jauh dari EMA50. Tunggu pullback.`;
+      reason = `Tren Turun, tapi harga terlalu jauh dari EMA50. Tunggu pullback.`;
     } else {
       direction = 'SELL';
-      confidence = 85;
+      confidence = 80;
       entryPrice = Math.max(currentMarketPrice, ema50 - (atr14 * 0.5));
-      reason = `Konfluensi Bearish: Harga < EMA50, SAR di atas, Tren Makro Turun.`;
+      reason = `Konfluensi Bearish: Harga < EMA50, SAR di atas harga.`;
     }
   } else {
-    reason = `Pasar ambigu. Menunggu keselarasan EMA, SAR, dan Harga di area S: ${currentSupport.toFixed(2)} / R: ${currentResistance.toFixed(2)}`;
+    reason = `Pasar ambigu. Harga dan SAR belum sepakat. Area S: ${currentSupport.toFixed(2)} / R: ${currentResistance.toFixed(2)}`;
   }
 
   return { direction, confidence, reason, entryPrice };
 }
 
 export function buildSignal({ candles, timeframe, mode, currentMarketPrice }) {
-  // Butuh minimal 200 candle untuk menghitung EMA200 dengan akurat
   if (!Array.isArray(candles) || candles.length < 60) return null; 
 
   const ind = computeIndicators(candles);
@@ -93,7 +83,6 @@ export function buildSignal({ candles, timeframe, mode, currentMarketPrice }) {
     timestamp: Date.now(),
     indicators: {
       ema50: ind.ema50,
-      ema200: ind.ema200,
       sar: ind.sar,
       atr14: ind.atr14,
       support: ind.support, 
