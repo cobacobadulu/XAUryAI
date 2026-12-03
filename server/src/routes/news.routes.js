@@ -1,7 +1,8 @@
 // server/src/routes/news.routes.js
-// Route: kalender ekonomi ForexFactory.
+// Route: kalender ekonomi dan sinyal Pre-News.
 import { Router } from 'express';
 import { fetchForexFactoryNews } from '../providers/forexFactory.js';
+import { generateNewsSignal } from '../analysis/newsEngine.js'; // <-- Import otak baru
 import { getCache, setCache } from '../services/cache.js';
 
 const router = Router();
@@ -16,8 +17,8 @@ function fail(res, error, code = 500) {
 }
 
 /**
- * GET /api/news?impact=high&currency=USD&limit=50
- * Kalender ekonomi (cache panjang untuk hormati rate limit).
+ * GET /api/news
+ * Mengembalikan daftar kalender DAN sinyal Pre-News (jika ada).
  */
 router.get('/', async (req, res) => {
   try {
@@ -32,6 +33,11 @@ router.get('/', async (req, res) => {
       setCache(key, events, NEWS_TTL);
     }
 
+    // --- LOGIKA BARU: Buat Sinyal Pre-News ---
+    // Selalu evaluasi apakah ada berita dalam 20 menit ke depan
+    const preNewsSignal = generateNewsSignal(events);
+
+    // Filter untuk daftar kalender biasa
     let filtered = events;
     if (impact !== 'all') {
       filtered = filtered.filter((e) => e.impact === impact);
@@ -41,7 +47,11 @@ router.get('/', async (req, res) => {
     }
     filtered = filtered.slice(0, limit);
 
-    return ok(res, filtered);
+    // Kembalikan baik data kalender maupun sinyalnya
+    return ok(res, {
+      calendar: filtered,
+      preNewsSignal, // <-- Sinyal 20 menit sebelum berita
+    });
   } catch (err) {
     return fail(res, err.message);
   }
