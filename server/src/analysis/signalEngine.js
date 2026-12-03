@@ -4,41 +4,61 @@ import { buildTpSl } from './tpSlCalculator.js';
 import { getMode } from '../../../shared/modes.js';
 
 export function decideDirection(ind) {
-  const { price, ema20, ema50, rsi14 } = ind;
+  const { price, ema20, ema50, rsi14, support, resistance } = ind;
 
-  if ([price, ema20, ema50, rsi14].some((v) => v === null || v === undefined)) {
-    return { direction: 'NEUTRAL', confidence: 0, reason: 'Indikator belum lengkap' };
+  if ([price, ema20, ema50, rsi14, support, resistance].some((v) => v === null || v === undefined)) {
+    return { direction: 'NEUTRAL', confidence: 0, reason: 'Indikator & S&R belum lengkap' };
   }
 
-  // Aturan dilonggarkan: Cukup harga di atas/bawah EMA20
-  const isUptrend = price > ema20;
-  const isDowntrend = price < ema20;
+  // 1. Tentukan Tren Utama (EMA)
+  const isUptrend = price > ema20 && ema20 > ema50;
+  const isDowntrend = price < ema20 && ema20 < ema50;
 
-  let score = 50; // Base score dinaikkan
-  if (isUptrend) score += 20;
-  if (isDowntrend) score += 20;
-  if (rsi14 > 50) score += 10;
-  if (rsi14 < 50) score += 10;
+  // 2. Tentukan Jarak ke Support/Resistance
+  const distToRes = Math.abs(resistance - price);
+  const distToSup = Math.abs(price - support);
+  
+  // Threshold jarak (misal 15 poin untuk emas, bisa disesuaikan)
+  const isNearResistance = distToRes < (price * 0.002); 
+  const isNearSupport = distToSup < (price * 0.002);
 
-  // RSI ekstrem = kurangi confidence
-  let penalty = 0;
-  if (rsi14 >= 75) penalty = 20; // Toleransi RSI dinaikkan
-  if (rsi14 <= 25) penalty = 20;
+  let score = 50;
+  let reason = '';
 
-  const confidence = Math.max(0, Math.min(100, score - penalty));
-
-  // Syarat Buy/Sell dibuat lebih mudah tercapai
-  if (isUptrend && rsi14 < 75) {
-    return { direction: 'BUY', confidence, reason: `Bias Naik: Harga di atas EMA20, RSI ${rsi14.toFixed(1)}` };
+  // 3. Logika Keputusan (Gabungan Tren & S&R)
+  // SKENARIO SELL: Tren turun ATAU Harga mentok di Resistance
+  if (isDowntrend || (isNearResistance && rsi14 > 60)) {
+    score += 20;
+    if (isNearResistance) score += 15;
+    if (rsi14 > 60) score += 10;
+    
+    reason = isNearResistance 
+      ? `Resistance ditolak di ${resistance.toFixed(2)}, RSI Overbought (${rsi14.toFixed(1)})`
+      : `Tren turun terkonfirmasi, RSI ${rsi14.toFixed(1)}`;
+      
+    const confidence = Math.min(100, score);
+    return { direction: 'SELL', confidence, reason };
   }
-  if (isDowntrend && rsi14 > 25) {
-    return { direction: 'SELL', confidence, reason: `Bias Turun: Harga di bawah EMA20, RSI ${rsi14.toFixed(1)}` };
+
+  // SKENARIO BUY: Tren naik ATAU Harga mantul di Support
+  if (isUptrend || (isNearSupport && rsi14 < 40)) {
+    score += 20;
+    if (isNearSupport) score += 15;
+    if (rsi14 < 40) score += 10;
+    
+    reason = isNearSupport
+      ? `Support ditembus/Bounce di ${support.toFixed(2)}, RSI Oversold (${rsi14.toFixed(1)})`
+      : `Tren naik terkonfirmasi, RSI ${rsi14.toFixed(1)}`;
+      
+    const confidence = Math.min(100, score);
+    return { direction: 'BUY', confidence, reason };
   }
 
+  // Jika tidak ada sinyal jelas
   return {
     direction: 'NEUTRAL',
     confidence: 40,
-    reason: `Konsolidasi (RSI ${rsi14.toFixed(1)})`,
+    reason: `Konsolidasi di area ${support.toFixed(0)} - ${resistance.toFixed(0)} (RSI ${rsi14.toFixed(1)})`,
   };
 }
 
