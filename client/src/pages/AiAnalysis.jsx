@@ -3,7 +3,6 @@ import { useState } from 'react';
 import RealtimePriceBar from '../components/analysis/RealtimePriceBar.jsx';
 import SignalCard from '../components/analysis/SignalCard.jsx';
 import LevelPanel from '../components/analysis/LevelPanel.jsx';
-import RiskRewardPanel from '../components/analysis/RiskRewardPanel.jsx';
 import { useSignal } from '../hooks/useSignal.js';
 
 export default function AiAnalysis() {
@@ -77,7 +76,7 @@ export default function AiAnalysis() {
         </div>
       )}
 
-      {/* 4️⃣ Sinyal + 5️⃣ Level + 6️⃣ RR */}
+      {/* 4️⃣ Sinyal + 5️⃣ Level */}
       <div className="flex flex-col gap-4">
         <SignalCard
           signal={signal}
@@ -88,11 +87,6 @@ export default function AiAnalysis() {
 
         <LevelPanel
           levels={signal?.levels ?? []}
-          direction={signal?.direction}
-        />
-
-        <RiskRewardPanel
-          riskReward={signal?.riskReward ?? []}
           direction={signal?.direction}
         />
       </div>
