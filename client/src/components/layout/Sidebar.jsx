@@ -17,42 +17,41 @@ const ICONS = {
   ),
 };
 
+// ... (kode ICONS dan import tetap sama) ...
+
 export default function Sidebar() {
   return (
-    <aside className="hidden md:flex md:flex-col w-60 shrink-0 h-full border-r border-dark-border bg-dark-card/50 backdrop-blur-md">
-      {/* Brand */}
-      <div className="flex items-center gap-3 px-5 h-16 border-b border-dark-border">
+    <aside className="
+      fixed bottom-0 w-full h-16 bg-dark-card/95 backdrop-blur-md border-t border-dark-border z-50 flex flex-row justify-around items-center
+      md:static md:w-60 md:h-full md:flex-col md:justify-start md:border-t-0 md:border-r
+    ">
+      {/* Brand (Sembunyi di HP, muncul di Desktop) */}
+      <div className="hidden md:flex items-center gap-3 px-5 h-16 border-b border-dark-border w-full">
         <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-gold-light via-gold to-gold-dark flex items-center justify-center shadow-glow-sm">
           <span className="font-extrabold text-black text-lg leading-none">X</span>
         </div>
         <div className="leading-tight">
           <div className="font-bold text-white">{APP_NAME}</div>
-          <div className="text-[10px] uppercase tracking-widest text-gold/80">
-            Gold AI
-          </div>
+          <div className="text-[10px] uppercase tracking-widest text-gold/80">Gold AI</div>
         </div>
       </div>
 
       {/* Navigasi */}
-      <nav className="flex-1 px-3 py-4 space-y-1">
+      <nav className="flex flex-row md:flex-col w-full md:flex-1 px-2 py-2 md:px-3 md:py-4 space-x-2 md:space-x-0 md:space-y-1 justify-around md:justify-start">
         {NAV_ITEMS.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}
             className={({ isActive }) =>
               [
-                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
+                'flex flex-col md:flex-row items-center justify-center md:justify-start gap-1 md:gap-3 px-2 md:px-3 py-1 md:py-2.5 rounded-xl text-[10px] md:text-sm font-medium transition-all',
                 isActive
-                  ? 'bg-gold/15 text-gold border border-gold/30 shadow-glow-sm'
-                  : 'text-gray-400 hover:text-white hover:bg-white/5 border border-transparent',
+                  ? 'text-gold md:bg-gold/15 md:border md:border-gold/30 md:shadow-glow-sm'
+                  : 'text-gray-400 hover:text-white md:hover:bg-white/5 md:border md:border-transparent',
               ].join(' ')
             }
           >
-            <svg
-              viewBox="0 0 24 24"
-              className="w-5 h-5 fill-current"
-              aria-hidden="true"
-            >
+            <svg viewBox="0 0 24 24" className="w-5 h-5 md:w-5 md:h-5 fill-current">
               {ICONS[item.icon] ?? ICONS.grid}
             </svg>
             <span>{item.label}</span>
@@ -60,8 +59,8 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* Footer */}
-      <div className="px-5 py-4 border-t border-dark-border text-[11px] text-gray-500">
+      {/* Footer (Sembunyi di HP) */}
+      <div className="hidden md:block px-5 py-4 border-t border-dark-border text-[11px] text-gray-500 w-full">
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-1.5 rounded-full bg-buy animate-pulse-live" />
           <span>Free &amp; No API Key</span>
