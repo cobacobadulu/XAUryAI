@@ -3,26 +3,38 @@ import { computeIndicators } from './indicators.js';
 import { buildTpSl } from './tpSlCalculator.js';
 import { getMode } from '../../../shared/modes.js';
 
-export function decideDirection(ind) {
+export function decideDirection(ind, currentMarketPrice) {
   const { price, ema20, rsi14, atr14, support, resistance } = ind;
 
+  // 1. Validasi dasar
   if (price === null || ema20 === null || rsi14 === null || atr14 === null) {
-    return { direction: 'NEUTRAL', confidence: 0, reason: 'Data indikator belum siap' };
+    return { direction: 'NEUTRAL', confidence: 0, reason: 'Data indikator belum siap', entryPrice: currentMarketPrice };
   }
 
-  const currentSupport = (Array.isArray(support) && support.length > 0) ? support[0] : price - 10;
-  const currentResistance = (Array.isArray(resistance) && resistance.length > 0) ? resistance[0] : price + 10;
+  // 2. CEK SINKRONISASI HARGA
+  // Jika harga historis (Yahoo) jauh dari harga asli (Gold-API), jangan beri sinyal.
+  // Batas toleransi selisih, misal 10 poin.
+  const priceDifference = Math.abs(price - currentMarketPrice);
+  if (priceDifference > 10) {
+    return { 
+      direction: 'NEUTRAL', 
+      confidence: 0, 
+      reason: `Data historis (${price.toFixed(2)}) tidak sinkron dengan harga pasar (${currentMarketPrice.toFixed(2)}). Tunggu update data.`,
+      entryPrice: currentMarketPrice
+    };
+  }
+
+  const currentSupport = (Array.isArray(support) && support.length > 0) ? support[0] : currentMarketPrice - 10;
+  const currentResistance = (Array.isArray(resistance) && resistance.length > 0) ? resistance[0] : currentMarketPrice + 10;
 
   let direction = 'NEUTRAL';
   let confidence = 40;
   let reason = '';
-  let entryPrice = price;
+  let entryPrice = currentMarketPrice; // Default entry adalah harga pasar asli
 
-  // Logika Murni Price Action + Trend Following
   const isBullish = price > ema20 && rsi14 > 50;
   const isBearish = price < ema20 && rsi14 < 50;
 
-  // Deteksi jika harga sudah terlalu jauh (Overextended)
   const distanceToEma = Math.abs(price - ema20);
   const maxDistance = Math.max(price * 0.0015, atr14 * 1.5);
   const isOverextended = distanceToEma > maxDistance;
@@ -34,8 +46,9 @@ export function decideDirection(ind) {
     } else {
       direction = 'BUY';
       confidence = 70;
-      entryPrice = Math.min(price, ema20 + (atr14 * 0.5)); 
-      reason = `Bias Naik: Tren terkonfirmasi, Entry saat pullback ke EMA20, RSI ${rsi14.toFixed(1)}`;
+      // Gunakan harga pasar asli sebagai Entry, atau EMA jika lebih rendah
+      entryPrice = Math.min(currentMarketPrice, ema20 + (atr14 * 0.5)); 
+      reason = `Bias Naik: Tren terkonfirmasi, RSI ${rsi14.toFixed(1)}`;
     }
   } else if (isBearish) {
     if (isOverextended) {
@@ -44,8 +57,9 @@ export function decideDirection(ind) {
     } else {
       direction = 'SELL';
       confidence = 70;
-      entryPrice = Math.max(price, ema20 - (atr14 * 0.5));
-      reason = `Bias Turun: Tren terkonfirmasi, Entry saat pullback ke EMA20, RSI ${rsi14.toFixed(1)}`;
+      // Gunakan harga pasar asli sebagai Entry, atau EMA jika lebih tinggi
+      entryPrice = Math.max(currentMarketPrice, ema20 - (atr14 * 0.5));
+      reason = `Bias Turun: Tren terkonfirmasi, RSI ${rsi14.toFixed(1)}`;
     }
   } else {
     reason = `Konsolidasi di area S: ${currentSupport.toFixed(0)} / R: ${currentResistance.toFixed(0)}`;
@@ -54,18 +68,19 @@ export function decideDirection(ind) {
   return { direction, confidence, reason, entryPrice };
 }
 
-export function buildSignal({ candles, timeframe, mode }) {
+export function buildSignal({ candles, timeframe, mode, currentMarketPrice }) {
   if (!Array.isArray(candles) || candles.length < 55) return null;
 
   const ind = computeIndicators(candles);
-  const decision = decideDirection(ind);
+  // Kirim harga pasar asli ke fungsi keputusan
+  const decision = decideDirection(ind, currentMarketPrice);
   const modeCfg = getMode(mode);
 
   const base = {
     direction: decision.direction,
     timeframe,
     mode,
-    entry: decision.entryPrice,
+    entry: decision.entryPrice, // Gunakan entry yang sudah disinkronkan
     confidence: decision.confidence,
     reason: decision.reason,
     timestamp: Date.now(),
