@@ -105,5 +105,6 @@ export default function AiNews() {
       <div className="card-padded text-[11px] text-gray-500 leading-relaxed">
       <span className="text-gold font-semibold">Tips:</span> AI News analyzes fundamental data (Forecast vs Previous) from High Impact events, generating BUY/SELL signals up to 20 minutes before the release.
     </div>
+   </div>
   );
 }
