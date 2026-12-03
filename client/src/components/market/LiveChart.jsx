@@ -33,15 +33,7 @@ export default function LiveChart({ height = '100%' }) {
       hide_side_toolbar: false,
       allow_symbol_change: false,
       save_image: false,
-      
-      // 🔥 PERUBAHAN INDIKATOR DI SINI 🔥
-      // Kita panggil EMA dengan settingan khusus (50 dan 200).
-      // Kita hapus RSI dan Volume dari daftar.
-      studies: [
-        "STD;EMA;50", 
-        "STD;EMA;200"
-      ],
-      
+      studies: ['STD;EMA', 'STD;RSI'],
       support_host: 'https://www.tradingview.com',
       enable_publishing: false,
       withdateranges: true,
@@ -70,6 +62,7 @@ export default function LiveChart({ height = '100%' }) {
       try {
         await wrapperRef.current.requestFullscreen();
         setIsFullscreen(true);
+        // Rotasi ke landscape jika di HP (opsional)
         if (screen.orientation && screen.orientation.lock) {
           await screen.orientation.lock('landscape').catch(() => {});
         }
@@ -87,6 +80,7 @@ export default function LiveChart({ height = '100%' }) {
     }
   };
 
+  // Pantau jika user keluar dari fullscreen pakai tombol bawaan HP
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
