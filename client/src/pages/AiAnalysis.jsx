@@ -1,25 +1,29 @@
 // client/src/pages/AiAnalysis.jsx
 import { useState } from 'react';
 import RealtimePriceBar from '../components/analysis/RealtimePriceBar.jsx';
+import TimeframeSelector from '../components/analysis/TimeframeSelector.jsx'; // <-- Import Kembali
 import SignalCard from '../components/analysis/SignalCard.jsx';
 import LevelPanel from '../components/analysis/LevelPanel.jsx';
 import RiskRewardPanel from '../components/analysis/RiskRewardPanel.jsx';
 import { useSignal } from '../hooks/useSignal.js';
 
 export default function AiAnalysis() {
-  // Mengunci Timeframe dan Mode
-  const [timeframe] = useState('M5');
+  // Timeframe bisa diubah (default M5)
+  const [timeframe, setTimeframe] = useState('M5'); 
+  // Mode dikunci ke scalping
   const [mode] = useState('scalping');
 
   const { signal, loading, error, refresh } = useSignal(timeframe, mode);
 
   return (
-    // Tambahan pb-24 agar bagian bawah tidak tertutup menu navbar di HP
     <div className="space-y-4 max-w-4xl mx-auto pb-24 md:pb-4">
       {/* 1️⃣ Harga realtime */}
       <RealtimePriceBar />
 
-      {/* 2️⃣ & 3️⃣ Timeframe & Mode Selector DIHAPUS */}
+      {/* 2️⃣ Timeframe (Hanya M1 & M5 yang muncul) */}
+      <TimeframeSelector value={timeframe} onChange={setTimeframe} />
+
+      {/* 3️⃣ Mode Trading (Tetap dikunci, tidak ada tombol) */}
 
       {/* Error sinyal */}
       {error && (
