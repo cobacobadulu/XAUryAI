@@ -4,14 +4,15 @@ import { requestWithTimeout } from './fallback.js';
 // Mengambil data OHLC asli dari Yahoo Finance
 export async function fetchRealCandles(timeframe) {
   // Map timeframe kita ke interval Yahoo Finance
-  const intervalMap = {
-    'M5': '5m',
-    'M15': '15m',
-    'M30': '30m',
-    'H1': '1h',
-    'H4': '1h', // Yahoo tidak punya 4h, kita pakai 1h (bisa di-resample nanti)
-    '1D': '1d'
-  };
+const intervalMap = {
+  'M1': '1m',
+  'M5': '5m',
+  'M15': '15m',
+  'M30': '30m',
+  'H1': '1h',
+  'H4': '1h', 
+  '1D': '1d'
+};
   
   const interval = intervalMap[timeframe] || '15m';
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/GC=F?interval=${interval}&range=5d`;
