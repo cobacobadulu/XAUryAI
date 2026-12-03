@@ -63,7 +63,7 @@ export default function Sidebar() {
       <div className="hidden md:block px-5 py-4 border-t border-dark-border text-[11px] text-gray-500 w-full">
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-1.5 rounded-full bg-buy animate-pulse-live" />
-          <span>Free &amp; No API Key</span>
+          <span>online</span>
         </div>
         <div className="mt-1">© {new Date().getFullYear()} XAUryAI</div>
       </div>
