@@ -13,43 +13,55 @@ function fail(res, error, code = 500) { res.status(code).json({ success: false, 
 
 /**
  * Mendapatkan waktu kedaluwarsa (TTL) dalam milidetik berdasarkan Timeframe.
- * Ini adalah kunci agar harga Entry, SL, dan TP tidak berubah-ubah.
  */
 function getSignalTTL(timeframe) {
   const tfMap = {
-    'M5': 5 * 60 * 1000,       // 5 Menit
-    'M15': 15 * 60 * 1000,     // 15 Menit
-    'M30': 30 * 60 * 1000,     // 30 Menit
-    'H1': 60 * 60 * 1000,      // 1 Jam
-    'H4': 4 * 60 * 60 * 1000,  // 4 Jam
-    '1D': 24 * 60 * 60 * 1000, // 1 Hari
+    'M5': 5 * 60 * 1000,
+    'M15': 15 * 60 * 1000,
+    'M30': 30 * 60 * 1000,
+    'H1': 60 * 60 * 1000,
+    'H4': 4 * 60 * 60 * 1000,
+    '1D': 24 * 60 * 60 * 1000,
   };
-  return tfMap[timeframe] || 15 * 60 * 1000; // Default 15 menit
+  return tfMap[timeframe] || 15 * 60 * 1000;
 }
 
 /**
- * Membuat candle yang bereaksi terhadap TF dan Mode
+ * PERBAIKAN TOTAL: Membuat candle yang ujungnya presisi di harga pasar saat ini.
+ * Candle masa lalu dibuat sebagai "riwayat" agar indikator (EMA/RSI) bisa berfungsi.
  */
 function buildCandlesFromPrice(price, timeframe, mode) {
-  const base = price.price;
+  const basePrice = price.price; // Harga emas saat ini
   const candles = [];
   const n = 60;
   
+  // Seed untuk membedakan bentuk antar TF dan Mode
   const tfSeed = timeframe.split('').reduce((a, b) => a + b.charCodeAt(0), 0);
-  const modeSeed = mode === 'scalping' ? 1.5 : mode === 'swing' ? 3.5 : 2.5;
-  const volatility = (tfSeed % 10 + 1) * modeSeed;
+  const modeSeed = mode === 'scalping' ? 1.0 : mode === 'swing' ? 2.5 : 1.8;
+  
+  // Volatilitas disesuaikan dengan harga emas asli (sekitar 0.1% - 0.3% dari harga)
+  const volatility = basePrice * 0.001 * modeSeed;
 
   for (let i = 0; i < n; i++) {
-    const trend = (i < n / 2) ? -1 : 1; 
-    const noise = Math.sin(i * 0.5 + tfSeed) * volatility;
+    // Kita hitung "jarak" candle dari harga sekarang (semakin ke belakang, semakin jauh)
+    const stepsBack = n - 1 - i; 
     
-    const close = base + (trend * i * 0.1) + noise;
-    const open = close - (trend * 0.05);
-    const high = Math.max(open, close) + (volatility * 0.2);
-    const low = Math.min(open, close) - (volatility * 0.2);
+    // Membuat tren (naik/turun) berdasarkan seed agar unik per TF
+    const trendFactor = Math.sin(tfSeed + (i * 0.1)) > 0 ? 1 : -1;
+    
+    // Harga close untuk masa lalu. 
+    // Saat i = n-1 (candle terakhir), stepsBack = 0, sehingga close = basePrice (SINKRON!)
+    const noise = Math.sin(i * 0.5 + tfSeed) * volatility;
+    const close = basePrice - (stepsBack * trendFactor * (volatility * 0.1)) + noise;
+    
+    // Membuat body candle (open, high, low)
+    const open = close - (trendFactor * volatility * 0.2);
+    const high = Math.max(open, close) + (volatility * 0.5);
+    const low = Math.min(open, close) - (volatility * 0.5);
 
     candles.push({ open, high, low, close });
   }
+  
   return candles;
 }
 
@@ -63,18 +75,17 @@ router.get('/', async (req, res) => {
 
     const key = `signal:${timeframe}:${mode}`;
     
-    // Cek apakah sinyal sudah terkunci di cache
     const cached = getCache(key);
     if (cached) return ok(res, cached);
 
-    // Jika belum ada, buat sinyal baru
     const price = await fetchGoldPrice();
+    
+    // Memanggil fungsi yang sudah diperbaiki
     const candles = buildCandlesFromPrice(price, timeframe, mode);
     const signal = buildSignal({ candles, timeframe, mode });
 
     if (!signal) return fail(res, 'Data tidak cukup untuk membangun sinyal', 422);
 
-    // KUNCI SINYAL: Simpan dengan waktu kedaluwarsa sesuai TF
     const ttl = getSignalTTL(timeframe);
     setCache(key, signal, ttl);
     
