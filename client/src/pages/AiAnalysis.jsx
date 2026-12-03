@@ -1,7 +1,4 @@
 // client/src/pages/AiAnalysis.jsx
-// Halaman AI Analysis — 6 lapisan (atas → bawah):
-// 1) Harga realtime  2) Timeframe  3) Mode
-// 4) Sinyal BUY/SELL 5) SL/TP1-3   6) Risk/Reward
 import { useState, useMemo } from 'react';
 import RealtimePriceBar from '../components/analysis/RealtimePriceBar.jsx';
 import TimeframeSelector from '../components/analysis/TimeframeSelector.jsx';
@@ -18,10 +15,8 @@ export default function AiAnalysis() {
 
   const { signal, loading, error, refresh } = useSignal(timeframe, mode);
 
-  // Timeframe yang tersedia untuk mode aktif
   const allowedTfs = useMemo(() => getMode(mode)?.timeframes ?? [], [mode]);
 
-  // Jika TF saat ini tidak cocok dengan mode → pindah ke TF default mode itu
   const handleModeChange = (newMode) => {
     setMode(newMode);
     const allowed = getMode(newMode)?.timeframes ?? [];
@@ -31,7 +26,8 @@ export default function AiAnalysis() {
   };
 
   return (
-    <div className="space-y-4 max-w-4xl mx-auto">
+    // Tambahan pb-24 agar bagian bawah tidak tertutup menu navbar di HP
+    <div className="space-y-4 max-w-4xl mx-auto pb-24 md:pb-4">
       {/* 1️⃣ Harga realtime */}
       <RealtimePriceBar />
 
@@ -41,7 +37,7 @@ export default function AiAnalysis() {
       {/* 3️⃣ Mode */}
       <ModeSelector value={mode} onChange={handleModeChange} />
 
-      {/* Hint TF yang disarankan untuk mode aktif */}
+      {/* Hint TF */}
       {allowedTfs.length > 0 && (
         <div className="text-[11px] text-gray-500 px-1">
           Mode <span className="text-gold font-semibold">{mode}</span> disarankan pada{' '}
@@ -60,9 +56,7 @@ export default function AiAnalysis() {
       )}
 
       {/* 4️⃣ Sinyal + 5️⃣ Level + 6️⃣ RR */}
-      {/* Grid dihapus, diganti flex-col agar menumpuk rapi di HP */}
       <div className="flex flex-col gap-4">
-        {/* 4️⃣ Sinyal */}
         <SignalCard
           signal={signal}
           timeframe={timeframe}
@@ -70,20 +64,16 @@ export default function AiAnalysis() {
           loading={loading}
         />
 
-        {/* 5️⃣ Level SL / TP1 / TP2 / TP3 */}
         <LevelPanel
           levels={signal?.levels ?? []}
           direction={signal?.direction}
         />
 
-        {/* 6️⃣ Risk/Reward 1:1 / 1:2 / 1:3 */}
         <RiskRewardPanel
           riskReward={signal?.riskReward ?? []}
           direction={signal?.direction}
         />
       </div>
-
-      {/* CATATAN: Komponen <LiveChart /> sengaja dihapus dari sini */}
     </div>
   );
 }
