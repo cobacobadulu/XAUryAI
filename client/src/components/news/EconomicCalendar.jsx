@@ -14,10 +14,10 @@ export default function EconomicCalendar() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <div>
           <div className="text-[10px] uppercase tracking-widest text-gray-500">
-            Kalender Ekonomi
+            Economic Calendar
           </div>
           <div className="text-sm font-semibold text-gray-200">
-            Event Berdampak
+            Impactful Events
           </div>
         </div>
         <NewsFilter value={impactFilter} onChange={setImpactFilter} />
