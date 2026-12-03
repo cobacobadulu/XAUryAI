@@ -9,7 +9,6 @@ import ModeSelector from '../components/analysis/ModeSelector.jsx';
 import SignalCard from '../components/analysis/SignalCard.jsx';
 import LevelPanel from '../components/analysis/LevelPanel.jsx';
 import RiskRewardPanel from '../components/analysis/RiskRewardPanel.jsx';
-import LiveChart from '../components/market/LiveChart.jsx';
 import { useSignal } from '../hooks/useSignal.js';
 import { getMode, DEFAULT_TIMEFRAME, DEFAULT_MODE } from '../lib/constants.js';
 
@@ -32,7 +31,7 @@ export default function AiAnalysis() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 max-w-4xl mx-auto">
       {/* 1️⃣ Harga realtime */}
       <RealtimePriceBar />
 
@@ -60,36 +59,31 @@ export default function AiAnalysis() {
         </div>
       )}
 
-      {/* 4️⃣ Sinyal + 5️⃣ Level + 6️⃣ RR + chart pendukung */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        {/* Kolom kiri: sinyal & level */}
-        <div className="space-y-4">
-          {/* 4️⃣ Sinyal */}
-          <SignalCard
-            signal={signal}
-            timeframe={timeframe}
-            mode={mode}
-            loading={loading}
-          />
+      {/* 4️⃣ Sinyal + 5️⃣ Level + 6️⃣ RR */}
+      {/* Grid dihapus, diganti flex-col agar menumpuk rapi di HP */}
+      <div className="flex flex-col gap-4">
+        {/* 4️⃣ Sinyal */}
+        <SignalCard
+          signal={signal}
+          timeframe={timeframe}
+          mode={mode}
+          loading={loading}
+        />
 
-          {/* 5️⃣ Level SL / TP1 / TP2 / TP3 */}
-          <LevelPanel
-            levels={signal?.levels ?? []}
-            direction={signal?.direction}
-          />
+        {/* 5️⃣ Level SL / TP1 / TP2 / TP3 */}
+        <LevelPanel
+          levels={signal?.levels ?? []}
+          direction={signal?.direction}
+        />
 
-          {/* 6️⃣ Risk/Reward 1:1 / 1:2 / 1:3 */}
-          <RiskRewardPanel
-            riskReward={signal?.riskReward ?? []}
-            direction={signal?.direction}
-          />
-        </div>
-
-        {/* Kolom kanan: chart pendukung */}
-        <div className="xl:col-span-2">
-          <LiveChart height={720} />
-        </div>
+        {/* 6️⃣ Risk/Reward 1:1 / 1:2 / 1:3 */}
+        <RiskRewardPanel
+          riskReward={signal?.riskReward ?? []}
+          direction={signal?.direction}
+        />
       </div>
+
+      {/* CATATAN: Komponen <LiveChart /> sengaja dihapus dari sini */}
     </div>
   );
 }
