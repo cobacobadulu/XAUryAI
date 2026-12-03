@@ -81,7 +81,8 @@ export default function LevelPanel({ levels = [], direction }) {
                     {formatPrice(lvl.price)}
                   </div>
                   <div className="text-[10px] text-gray-500 price-mono">
-                    {formatDistance(Math.abs(lvl.distance))} pts
+                    {/* PERUBAHAN DI SINI: pts menjadi PIPS */}
+                    {formatDistance(Math.abs(lvl.distance))} PIPS
                   </div>
                 </div>
               </div>
