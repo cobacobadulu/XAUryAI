@@ -6,19 +6,23 @@ import { getMode } from '../../../shared/modes.js';
 export function decideDirection(ind) {
   const { price, ema20, ema50, rsi14, support, resistance } = ind;
 
-  if ([price, ema20, ema50, rsi14, support, resistance].some((v) => v === null || v === undefined)) {
-    return { direction: 'NEUTRAL', confidence: 0, reason: 'Indikator & S&R belum lengkap' };
+  if ([price, ema20, ema50, rsi14].some((v) => v === null || v === undefined)) {
+    return { direction: 'NEUTRAL', confidence: 0, reason: 'Indikator dasar belum lengkap' };
   }
+
+  // PENGAMAN: Jika S&R null, gunakan harga saat ini agar tidak crash
+  const validSupport = support ?? price - 2;
+  const validResistance = resistance ?? price + 2;
 
   // 1. Tentukan Tren Utama (EMA)
   const isUptrend = price > ema20 && ema20 > ema50;
   const isDowntrend = price < ema20 && ema20 < ema50;
 
   // 2. Tentukan Jarak ke Support/Resistance
-  const distToRes = Math.abs(resistance - price);
-  const distToSup = Math.abs(price - support);
+  const distToRes = Math.abs(validResistance - price);
+  const distToSup = Math.abs(price - validSupport);
   
-  // Threshold jarak (misal 15 poin untuk emas, bisa disesuaikan)
+  // Threshold jarak
   const isNearResistance = distToRes < (price * 0.002); 
   const isNearSupport = distToSup < (price * 0.002);
 
@@ -33,7 +37,7 @@ export function decideDirection(ind) {
     if (rsi14 > 60) score += 10;
     
     reason = isNearResistance 
-      ? `Resistance ditolak di ${resistance.toFixed(2)}, RSI Overbought (${rsi14.toFixed(1)})`
+      ? `Resistance ditolak di ${validResistance.toFixed(2)}, RSI (${rsi14.toFixed(1)})`
       : `Tren turun terkonfirmasi, RSI ${rsi14.toFixed(1)}`;
       
     const confidence = Math.min(100, score);
@@ -47,7 +51,7 @@ export function decideDirection(ind) {
     if (rsi14 < 40) score += 10;
     
     reason = isNearSupport
-      ? `Support ditembus/Bounce di ${support.toFixed(2)}, RSI Oversold (${rsi14.toFixed(1)})`
+      ? `Support memantul di ${validSupport.toFixed(2)}, RSI (${rsi14.toFixed(1)})`
       : `Tren naik terkonfirmasi, RSI ${rsi14.toFixed(1)}`;
       
     const confidence = Math.min(100, score);
@@ -58,7 +62,7 @@ export function decideDirection(ind) {
   return {
     direction: 'NEUTRAL',
     confidence: 40,
-    reason: `Konsolidasi di area ${support.toFixed(0)} - ${resistance.toFixed(0)} (RSI ${rsi14.toFixed(1)})`,
+    reason: `Konsolidasi di area ${validSupport.toFixed(0)} - ${validResistance.toFixed(0)} (RSI ${rsi14.toFixed(1)})`,
   };
 }
 
