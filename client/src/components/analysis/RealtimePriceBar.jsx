@@ -11,7 +11,7 @@ import {
 } from '../../lib/formatters.js';
 
 export default function RealtimePriceBar() {
-  const { data, connected } = useMarketData();
+  const { data } = useMarketData(); // Kita tidak perlu 'connected' lagi
   const [flash, setFlash] = useState(null); // 'up' | 'down'
   const prev = useRef(null);
 
@@ -30,6 +30,9 @@ export default function RealtimePriceBar() {
   const flashClass =
     flash === 'up' ? 'animate-flash-green' : flash === 'down' ? 'animate-flash-red' : '';
 
+  // Cek apakah data harga tersedia
+  const isDataAvailable = data?.price != null;
+
   return (
     <div className={`card-padded ${flashClass}`}>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
@@ -43,7 +46,7 @@ export default function RealtimePriceBar() {
           </div>
 
           <div className="price-mono text-3xl md:text-4xl font-extrabold text-white leading-none">
-            {data?.price != null ? formatPrice(data.price) : '—'}
+            {isDataAvailable ? formatPrice(data.price) : '—'}
           </div>
 
           <div className="flex flex-col text-xs">
@@ -58,14 +61,15 @@ export default function RealtimePriceBar() {
 
         {/* Kanan: status + update terakhir */}
         <div className="flex items-center gap-3 text-[11px] text-gray-500">
+          {/* Label diganti menjadi indikator hijau jika data ada */}
           <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-dark-border bg-white/5">
             <span
               className={[
                 'w-1.5 h-1.5 rounded-full',
-                connected ? 'bg-buy animate-pulse-live' : 'bg-sell',
+                isDataAvailable ? 'bg-buy' : 'bg-gray-500',
               ].join(' ')}
             />
-            <span>{connected ? 'REALTIME' : 'OFFLINE'}</span>
+            <span>{isDataAvailable ? 'LIVE' : 'MEMUAT'}</span>
           </div>
           <div className="hidden sm:block">
             Update: <span className="price-mono text-gray-400">{formatTime(data?.timestamp)}</span>
