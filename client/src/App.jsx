@@ -1,4 +1,3 @@
-// client/src/App.jsx
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Sidebar from './components/layout/Sidebar.jsx';
 import Header from './components/layout/Header.jsx';
@@ -9,15 +8,14 @@ import AiNews from './pages/AiNews.jsx';
 
 export default function App() {
   return (
-    <div className="flex h-screen w-full bg-dark-bg text-white overflow-hidden">
-      {/* Sidebar kiri */}
+    <div className="flex flex-col md:flex-row h-screen w-full bg-dark-bg text-white overflow-hidden">
+      {/* Sidebar: Sembunyi di desktop, muncul di bawah untuk HP */}
       <Sidebar />
 
       {/* Area utama */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
         <Header />
-
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
+        <main className="flex-1 overflow-y-auto p-3 md:p-6">
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<Dashboard />} />
