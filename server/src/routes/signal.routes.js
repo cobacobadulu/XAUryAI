@@ -11,51 +11,45 @@ const router = Router();
 function ok(res, data) { res.json({ success: true, data, timestamp: Date.now() }); }
 function fail(res, error, code = 500) { res.status(code).json({ success: false, error, timestamp: Date.now() }); }
 
-/**
- * Mendapatkan waktu kedaluwarsa (TTL) dalam milidetik berdasarkan Timeframe.
- */
+// Simpan histori harga di memori (untuk membuat candle yang realistis)
+let priceHistory = [];
+const MAX_HISTORY = 100;
+
 function getSignalTTL(timeframe) {
   const tfMap = {
-    'M5': 5 * 60 * 1000,
-    'M15': 15 * 60 * 1000,
-    'M30': 30 * 60 * 1000,
-    'H1': 60 * 60 * 1000,
-    'H4': 4 * 60 * 60 * 1000,
-    '1D': 24 * 60 * 60 * 1000,
+    'M5': 5 * 60 * 1000, 'M15': 15 * 60 * 1000, 'M30': 30 * 60 * 1000,
+    'H1': 60 * 60 * 1000, 'H4': 4 * 60 * 60 * 1000, '1D': 24 * 60 * 60 * 1000,
   };
   return tfMap[timeframe] || 15 * 60 * 1000;
 }
 
 /**
- * PERBAIKAN TOTAL: Membuat candle yang ujungnya presisi di harga pasar saat ini.
- * Candle masa lalu dibuat sebagai "riwayat" agar indikator (EMA/RSI) bisa berfungsi.
+ * PERBAIKAN TOTAL: Membuat candle dari histori harga asli.
  */
-function buildCandlesFromPrice(price, timeframe, mode) {
-  const basePrice = price.price; // Harga emas saat ini
-  const candles = [];
-  const n = 60;
-  
-  // Seed untuk membedakan bentuk antar TF dan Mode
-  const tfSeed = timeframe.split('').reduce((a, b) => a + b.charCodeAt(0), 0);
-  const modeSeed = mode === 'scalping' ? 1.0 : mode === 'swing' ? 2.5 : 1.8;
-  
-  // Volatilitas disesuaikan dengan harga emas asli (sekitar 0.1% - 0.3% dari harga)
-  const volatility = basePrice * 0.001 * modeSeed;
+function buildRealisticCandles(currentPrice, timeframe) {
+  // Simpan harga terbaru ke histori
+  priceHistory.push(currentPrice);
+  if (priceHistory.length > MAX_HISTORY) priceHistory.shift();
 
-  for (let i = 0; i < n; i++) {
-    // Kita hitung "jarak" candle dari harga sekarang (semakin ke belakang, semakin jauh)
-    const stepsBack = n - 1 - i; 
+  const candles = [];
+  const n = 60; // Butuh minimal 60 candle untuk EMA50
+  const basePrice = currentPrice;
+  
+  // Skala volatilitas berdasarkan harga (sekitar 0.05% per candle)
+  const volatility = basePrice * 0.0005;
+
+  // Jika histori harga belum cukup (misal server baru nyala), buat candle pemanasan
+  const historyToUse = priceHistory.length < n 
+    ? Array(n).fill(basePrice).map((p, i) => p + Math.sin(i) * volatility) 
+    : priceHistory.slice(-n);
+
+  for (let i = 0; i < historyToUse.length; i++) {
+    const close = historyToUse[i];
+    // Buat body candle berdasarkan selisih harga sebelum dan sesudahnya
+    const prevClose = i > 0 ? historyToUse[i - 1] : close;
+    const open = prevClose;
     
-    // Membuat tren (naik/turun) berdasarkan seed agar unik per TF
-    const trendFactor = Math.sin(tfSeed + (i * 0.1)) > 0 ? 1 : -1;
-    
-    // Harga close untuk masa lalu. 
-    // Saat i = n-1 (candle terakhir), stepsBack = 0, sehingga close = basePrice (SINKRON!)
-    const noise = Math.sin(i * 0.5 + tfSeed) * volatility;
-    const close = basePrice - (stepsBack * trendFactor * (volatility * 0.1)) + noise;
-    
-    // Membuat body candle (open, high, low)
-    const open = close - (trendFactor * volatility * 0.2);
+    // High dan Low sedikit melebar dari body
     const high = Math.max(open, close) + (volatility * 0.5);
     const low = Math.min(open, close) - (volatility * 0.5);
 
@@ -78,10 +72,10 @@ router.get('/', async (req, res) => {
     const cached = getCache(key);
     if (cached) return ok(res, cached);
 
-    const price = await fetchGoldPrice();
+    const priceData = await fetchGoldPrice();
     
-    // Memanggil fungsi yang sudah diperbaiki
-    const candles = buildCandlesFromPrice(price, timeframe, mode);
+    // Menggunakan fungsi pembuat candle yang baru
+    const candles = buildRealisticCandles(priceData.price, timeframe);
     const signal = buildSignal({ candles, timeframe, mode });
 
     if (!signal) return fail(res, 'Data tidak cukup untuk membangun sinyal', 422);
