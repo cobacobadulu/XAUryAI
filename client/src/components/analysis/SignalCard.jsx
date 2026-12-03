@@ -85,12 +85,12 @@ export default function SignalCard({ signal, timeframe, mode, loading }) {
         </div>
       </div>
 
-      {/* Alasan + waktu */}
-      <div className="mt-3 flex items-center justify-between gap-3 text-[11px] text-gray-500">
-        <span className="truncate" title={signal.reason}>
+      {/* Alasan + waktu (Diperbaiki agar teks turun ke bawah) */}
+      <div className="mt-3 flex items-start justify-between gap-3 text-[11px] text-gray-500">
+        <span className="leading-relaxed break-words flex-1" title={signal.reason}>
           {signal.reason || '—'}
         </span>
-        <span className="price-mono shrink-0">{formatTime(signal.timestamp)}</span>
+        <span className="price-mono shrink-0 mt-0.5">{formatTime(signal.timestamp)}</span>
       </div>
     </div>
   );
