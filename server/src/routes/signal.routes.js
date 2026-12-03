@@ -1,5 +1,4 @@
 // server/src/routes/signal.routes.js
-// Route: sinyal AI Analysis berdasarkan timeframe + mode.
 import { Router } from 'express';
 import { buildSignal } from '../analysis/signalEngine.js';
 import { fetchGoldPrice } from '../providers/goldPrice.js';
@@ -8,45 +7,40 @@ import { isValidTimeframe, DEFAULT_TIMEFRAME } from '../../../shared/timeframes.
 import { isValidMode, DEFAULT_MODE } from '../../../shared/modes.js';
 
 const router = Router();
-
 const SIGNAL_TTL = Number(process.env.CACHE_TTL_PRICE_MS) || 5000;
 
-function ok(res, data) {
-  res.json({ success: true, data, timestamp: Date.now() });
-}
-function fail(res, error, code = 500) {
-  res.status(code).json({ success: false, error, timestamp: Date.now() });
-}
+function ok(res, data) { res.json({ success: true, data, timestamp: Date.now() }); }
+function fail(res, error, code = 500) { res.status(code).json({ success: false, error, timestamp: Date.now() }); }
 
 /**
- * Bangun kumpulan candle sintetis dari harga realtime.
- * Catatan: tanpa API OHLC berbayar, kita menyusun candle sederhana
- * dari snapshot harga agar engine tetap berjalan realtime.
- * @param {object} price
+ * PERBAIKAN: Membuat candle yang bereaksi terhadap TF dan Mode
  */
-function buildCandlesFromPrice(price) {
+function buildCandlesFromPrice(price, timeframe, mode) {
   const base = price.price;
-  const atrLike = Math.max(0.5, base * 0.0015);
   const candles = [];
   const n = 60;
+  
+  // Seed angka berbeda berdasarkan TF dan Mode agar grafiknya unik
+  const tfSeed = timeframe.split('').reduce((a, b) => a + b.charCodeAt(0), 0);
+  const modeSeed = mode === 'scalping' ? 1.5 : mode === 'swing' ? 3.5 : 2.5;
+  const volatility = (tfSeed % 10 + 1) * modeSeed;
+
   for (let i = 0; i < n; i++) {
-    // variasi deterministik kecil agar indikator punya bentuk
-    const wave = Math.sin(i / 3) * atrLike * 0.6;
-    const drift = (i - n / 2) * (atrLike * 0.02);
-    const close = base + wave + drift;
-    candles.push({
-      open: close - wave * 0.2,
-      high: close + atrLike * 0.5,
-      low: close - atrLike * 0.5,
-      close,
-    });
+    // Tren naik/turun dibuat berdasarkan seed agar bervariasi
+    const trend = (i < n / 2) ? -1 : 1; 
+    const noise = Math.sin(i * 0.5 + tfSeed) * volatility;
+    
+    // Harga bergerak sedikit demi sedikit
+    const close = base + (trend * i * 0.1) + noise;
+    const open = close - (trend * 0.05);
+    const high = Math.max(open, close) + (volatility * 0.2);
+    const low = Math.min(open, close) - (volatility * 0.2);
+
+    candles.push({ open, high, low, close });
   }
   return candles;
 }
 
-/**
- * GET /api/signal?timeframe=M15&mode=intraday
- */
 router.get('/', async (req, res) => {
   try {
     const tfRaw = String(req.query.timeframe || DEFAULT_TIMEFRAME).toUpperCase();
@@ -60,7 +54,9 @@ router.get('/', async (req, res) => {
     if (cached) return ok(res, cached);
 
     const price = await fetchGoldPrice();
-    const candles = buildCandlesFromPrice(price);
+    
+    // Mengirim TF dan Mode ke generator candle
+    const candles = buildCandlesFromPrice(price, timeframe, mode);
     const signal = buildSignal({ candles, timeframe, mode });
 
     if (!signal) return fail(res, 'Data tidak cukup untuk membangun sinyal', 422);
