@@ -21,6 +21,7 @@ body {
   color: #ffffff;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 /* Scrollbar elegan */
@@ -102,4 +103,42 @@ body {
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
   }
+}
+
+/* ===== MODE LIGHT ===== */
+html.light {
+  color-scheme: light;
+}
+
+html.light body {
+  background-color: #f8fafc; /* Latar belakang putih kebiruan */
+  color: #0f172a; /* Teks jadi gelap */
+}
+
+/* Mengubah warna kartu dan sidebar di mode light */
+html.light .card, 
+html.light .card-padded,
+html.light aside,
+html.light header {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* Mengubah warna teks putih menjadi gelap di mode light */
+html.light .text-white,
+html.light .text-gray-300,
+html.light .text-gray-200 {
+  color: #1e293b !important;
+}
+
+html.light .text-gray-400,
+html.light .text-gray-500 {
+  color: #64748b !important;
+}
+
+/* Menyesuaikan warna hover tombol di mode light */
+html.light .btn-ghost:hover,
+html.light .chip:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+  color: #0f172a;
 }
