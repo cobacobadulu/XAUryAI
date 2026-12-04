@@ -15,6 +15,12 @@ export default {
           card: '#111113',
           border: '#1f1f23',
         },
+        // TAMBAHAN: Tema light
+        light: {
+          bg: '#f8fafc',
+          card: '#ffffff',
+          border: '#e2e8f0',
+        },
         // Aksen emas (tema Gold / XAU)
         gold: {
           light: '#FFE066',
