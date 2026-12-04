@@ -4,7 +4,6 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  base: './', // Tambahan: Memastikan aset dimuat dengan path relatif di Vercel
   server: {
     port: 5173,
     proxy: {
