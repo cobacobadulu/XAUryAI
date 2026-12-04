@@ -1,71 +1,111 @@
 // server/src/providers/forexFactory.js
-// Mengambil jadwal rilis berita ekonomi dari FRED (Federal Reserve).
+// Scraper ForexFactory (diperbarui untuk menembus proteksi dasar).
 import { requestWithTimeout } from './fallback.js';
 
-const FRED_API_KEY = process.env.FRED_API_KEY || '';
-const FRED_BASE = 'https://api.stlouisfed.org/fred';
+const FF_URL = 'https://www.forexfactory.com/calendar?day=today';
+const BASE = 'https://www.forexfactory.com';
 
-// Daftar Series ID FRED untuk indikator ekonomi AS (High Impact untuk Emas)
-const HIGH_IMPACT_SERIES = [
-  { id: 'CPIAUCSL', name: 'Consumer Price Index (CPI)' },
-  { id: 'PPIACO', name: 'Producer Price Index (PPI)' },
-  { id: 'PAYEMS', name: 'Nonfarm Payrolls (NFP)' },
-  { id: 'PCEPI', name: 'PCE Price Index' },
-  { id: 'GDP', name: 'Gross Domestic Product (GDP)' },
-  { id: 'UNRATE', name: 'Unemployment Rate' },
-  { id: 'RSAFS', name: 'Retail Sales' },
-];
+function stripTags(html) {
+  if (!html) return '';
+  return html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-export async function fetchForexFactoryNews() {
-  if (!FRED_API_KEY) {
-    throw new Error('FRED_API_KEY belum diatur di Environment Variables.');
-  }
+function mapImpact(cls = '') {
+  const c = cls.toLowerCase();
+  if (c.includes('high') || c.includes('red')) return 'high';
+  if (c.includes('medium') || c.includes('ora') || c.includes('yel')) return 'medium';
+  return 'low';
+}
 
+export function parseForexFactory(html) {
   const events = [];
+  // Regex yang lebih longgar untuk menangkap baris tabel
+  const rowRegex = /<tr[^>]*class="[^"]*calendar__row[^"]*"[^>]*>([\s\S]*?)<\/tr>/gi;
+  let rowMatch;
+  let index = 0;
 
-  // Ambil data dari setiap series secara berurutan
-  for (const series of HIGH_IMPACT_SERIES) {
-    try {
-      // 1. Ambil data historis (untuk mendapatkan nilai terakhir & sebelumnya)
-      const obsUrl = `${FRED_BASE}/series/observations?series_id=${series.id}&api_key=${FRED_API_KEY}&file_type=json&sort_order=desc&limit=2`;
-      const obsRes = await requestWithTimeout(obsUrl, { headers: { 'User-Agent': 'XAUryAI/1.0' } });
-      const obsJson = await obsRes.json();
-      
-      if (obsJson.observations && obsJson.observations.length > 0) {
-        const latest = obsJson.observations[0];
-        const prev = obsJson.observations[1] || { value: latest.value };
+  while ((rowMatch = rowRegex.exec(html)) !== null) {
+    const row = rowMatch[1];
 
-        // 2. Ambil jadwal rilis (release date)
-        const releaseUrl = `${FRED_BASE}/series/release?series_id=${series.id}&api_key=${FRED_API_KEY}&file_type=json`;
-        const releaseRes = await requestWithTimeout(releaseUrl, { headers: { 'User-Agent': 'XAUryAI/1.0' } });
-        const releaseJson = await releaseRes.json();
+    const dateAttr = row.match(/data-timestamp="(\d+)"/i)?.[1];
+    const timeRaw = stripTags(row.match(/calendar__time[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
+    const currency = stripTags(row.match(/calendar__currency[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
+    const title = stripTags(row.match(/calendar__event-title[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
+    const impactCls = row.match(/calendar__impact[\s\S]*?class="([^"]+)"/i)?.[1] ?? '';
+    const actual = stripTags(row.match(/calendar__actual[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
+    const forecast = stripTags(row.match(/calendar__forecast[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
+    const previous = stripTags(row.match(/calendar__previous[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
 
-        // Ambil tanggal rilis terbaru dari metadata (jika ada)
-        let releaseDate = new Date().toISOString();
-        if (releaseJson.releases && releaseJson.releases.length > 0) {
-           // FRED tidak selalu memberikan tanggal rilis mendatang dengan mudah via API gratis,
-           // Jadi kita gunakan tanggal observasi terakhir sebagai acuan.
-           releaseDate = new Date(latest.date).toISOString();
-        }
+    if (!title) continue;
 
-        events.push({
-          id: series.id,
-          time: releaseDate,
-          currency: 'USD',
-          title: series.name,
-          impact: 'high',
-          actual: latest.value,     // Nilai rilis terbaru
-          forecast: prev.value,     // Kita gunakan nilai sebelumnya sebagai 'Forecast' untuk perbandingan
-          previous: prev.value,     // Nilai sebelumnya
-        });
-      }
-    } catch (err) {
-      console.error(`Gagal mengambil data FRED untuk ${series.id}:`, err.message);
-      // Lanjut ke series berikutnya jika satu gagal
+    // Logika waktu: Prioritaskan data-timestamp
+    let time = new Date().toISOString();
+    if (dateAttr && /^\d+$/.test(dateAttr)) {
+      time = new Date(Number(dateAttr) * 1000).toISOString();
+    } else if (timeRaw && /^\d{1,2}:\d{2}/.test(timeRaw)) {
+      const today = new Date();
+      const [h, m] = timeRaw.split(':').map((n) => parseInt(n, 10));
+      today.setHours(h || 0, m || 0, 0, 0);
+      time = today.toISOString();
     }
+
+    events.push({
+      id: `ff-${index++}-${currency}-${title.slice(0, 10)}`,
+      time,
+      currency: currency || '—',
+      title,
+      impact: mapImpact(impactCls),
+      actual: actual || '',
+      forecast: forecast || '',
+      previous: previous || '',
+    });
   }
 
   return events;
 }
 
-export { FRED_BASE as FOREX_FACTORY_BASE };
+export async function fetchForexFactoryNews() {
+  const urls = [
+    `${FF_URL}?week=this`,
+    `${FF_URL}?week=next`,
+  ];
+
+  let lastError = null;
+  for (const url of urls) {
+    try {
+      // Gunakan User-Agent browser sungguhan agar tidak diblokir
+      const res = await requestWithTimeout(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.5',
+          'Connection': 'keep-alive',
+          'Upgrade-Insecure-Requests': '1',
+        },
+      });
+      if (!res.ok) throw new Error(`ForexFactory HTTP ${res.status}`);
+      
+      const html = await res.text();
+      const events = parseForexFactory(html);
+      
+      if (events.length) {
+        events.sort((a, b) => new Date(a.time) - new Date(b.time));
+        return events;
+      }
+      throw new Error('ForexFactory: tidak ada event terparsing (kemungkinan diblokir/blok HTML kosong)');
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError ?? new Error('Gagal mengambil kalender ForexFactory');
+}
+
+export { BASE as FOREX_FACTORY_BASE };
