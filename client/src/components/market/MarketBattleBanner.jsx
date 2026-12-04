@@ -1,5 +1,4 @@
 // client/src/components/market/MarketBattleBanner.jsx
-// Import gambar secara langsung agar di-bundle oleh Vite
 import spiderGif from '../../assets/spider-battle.gif';
 
 export default function MarketBattleBanner() {
@@ -8,7 +7,7 @@ export default function MarketBattleBanner() {
       <img
         src={spiderGif}
         alt="XAUryAI Spider Battle - Bull vs Bear"
-        className="block w-full h-auto object-cover"
+        className="w-full h-auto object-contain" 
         loading="lazy"
       />
     </section>
