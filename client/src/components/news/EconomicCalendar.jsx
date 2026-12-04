@@ -39,7 +39,7 @@ export default function EconomicCalendar() {
 
        {!loading && !error && filtered.length === 0 && (
        <div className="text-sm text-gray-500 py-6 text-center leading-relaxed">
-       Saat ini tidak ada berita <span className="text-gold font-semibold">High Impact</span> dalam waktu dekat.
+       <span className="text-gold font-semibold">High Impact</span> dalam waktu dekat.
        </div>
        )}
 
