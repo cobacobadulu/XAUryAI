@@ -1,9 +1,9 @@
 // server/src/providers/forexFactory.js
-// VERSI SIMULASI (Tampilan Nyata): Menggunakan data NFP riil tanpa label simulasi.
+// VERSI SIMULASI: Memaksa sistem menggunakan data NFP riil untuk pengujian.
 
 const BASE = 'https://www.forexfactory.com';
 
-function getSimulatedNFP() {
+function getSimulatedEvents() {
   // Anggap waktu sekarang adalah 14 menit sebelum rilis NFP
   const eventTime = new Date(Date.now() + 14 * 60000).toISOString(); 
   
@@ -11,7 +11,7 @@ function getSimulatedNFP() {
     id: 'sim-nfp-real',
     time: eventTime,
     currency: 'USD',
-    title: 'Non-Farm Employment Change', // <-- Menghapus "(Simulasi Riil)"
+    title: 'Non-Farm Employment Change',
     impact: 'high',
     actual: '-6',      // Data RIIL
     forecast: '92',    // Data RIIL
@@ -20,8 +20,8 @@ function getSimulatedNFP() {
 }
 
 export async function fetchForexFactoryNews() {
-  // Langsung kembalikan data simulasi
-  return getSimulatedNFP();
+  // Kembalikan data simulasi
+  return getSimulatedEvents();
 }
 
 export { BASE as FOREX_FACTORY_BASE };
