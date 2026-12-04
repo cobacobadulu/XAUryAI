@@ -1,5 +1,4 @@
 // server/src/providers/forexFactory.js
-// Scraper ForexFactory (diperbarui untuk menembus proteksi dasar).
 import { requestWithTimeout } from './fallback.js';
 
 const FF_URL = 'https://www.forexfactory.com/calendar?day=today';
@@ -26,14 +25,12 @@ function mapImpact(cls = '') {
 
 export function parseForexFactory(html) {
   const events = [];
-  // Regex yang lebih longgar untuk menangkap baris tabel
   const rowRegex = /<tr[^>]*class="[^"]*calendar__row[^"]*"[^>]*>([\s\S]*?)<\/tr>/gi;
   let rowMatch;
   let index = 0;
 
   while ((rowMatch = rowRegex.exec(html)) !== null) {
     const row = rowMatch[1];
-
     const dateAttr = row.match(/data-timestamp="(\d+)"/i)?.[1];
     const timeRaw = stripTags(row.match(/calendar__time[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
     const currency = stripTags(row.match(/calendar__currency[^>]*>([\s\S]*?)<\/td>/i)?.[1] ?? '');
@@ -45,7 +42,6 @@ export function parseForexFactory(html) {
 
     if (!title) continue;
 
-    // Logika waktu: Prioritaskan data-timestamp
     let time = new Date().toISOString();
     if (dateAttr && /^\d+$/.test(dateAttr)) {
       time = new Date(Number(dateAttr) * 1000).toISOString();
@@ -67,44 +63,57 @@ export function parseForexFactory(html) {
       previous: previous || '',
     });
   }
-
   return events;
 }
 
-export async function fetchForexFactoryNews() {
-  const urls = [
-    `${FF_URL}?week=this`,
-    `${FF_URL}?week=next`,
-  ];
+// --- DATA SIMULASI NFP RIIL ---
+// (Menggunakan data historis sebagai contoh, agar kita bisa melihat respon AI)
+function getSimulatedNFP() {
+  // Anggap waktu sekarang adalah 20 menit sebelum rilis
+  const eventTime = new Date(Date.now() + 20 * 60000).toISOString(); 
+  
+  return [{
+    id: 'sim-nfp-1',
+    time: eventTime,
+    currency: 'USD',
+    title: 'Nonfarm Payrolls (Simulasi)',
+    impact: 'high',
+    actual: '250K',    // Angka rilis tinggi (misal di atas perkiraan)
+    forecast: '180K',  // Perkiraan
+    previous: '150K',  // Sebelumnya
+  }];
+}
 
+export async function fetchForexFactoryNews() {
+  // JIKA MODE SIMULASI AKTIF (Bisa diaktifkan dari URL / API)
+  if (process.env.SIMULATE_NFP === 'true') {
+    return getSimulatedNFP();
+  }
+
+  // --- KODE SCRAPING ASLI (Tetap ada untuk masa depan) ---
+  const urls = [`${FF_URL}?week=this`, `${FF_URL}?week=next`];
   let lastError = null;
+
   for (const url of urls) {
     try {
-      // Gunakan User-Agent browser sungguhan agar tidak diblokir
       const res = await requestWithTimeout(url, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
           'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-          'Accept-Language': 'en-US,en;q=0.5',
-          'Connection': 'keep-alive',
-          'Upgrade-Insecure-Requests': '1',
         },
       });
       if (!res.ok) throw new Error(`ForexFactory HTTP ${res.status}`);
-      
       const html = await res.text();
       const events = parseForexFactory(html);
-      
       if (events.length) {
         events.sort((a, b) => new Date(a.time) - new Date(b.time));
         return events;
       }
-      throw new Error('ForexFactory: tidak ada event terparsing (kemungkinan diblokir/blok HTML kosong)');
+      throw new Error('ForexFactory: tidak ada event terparsing');
     } catch (err) {
       lastError = err;
     }
   }
-
   throw lastError ?? new Error('Gagal mengambil kalender ForexFactory');
 }
 
