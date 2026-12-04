@@ -37,11 +37,11 @@ export default function EconomicCalendar() {
         </div>
       )}
 
-      {!loading && !error && filtered.length === 0 && (
-        <div className="text-sm text-gray-500 py-6 text-center">
-          Tidak ada event untuk filter ini.
-        </div>
-      )}
+       {!loading && !error && filtered.length === 0 && (
+       <div className="text-sm text-gray-500 py-6 text-center leading-relaxed">
+       Saat ini tidak ada berita <span className="text-gold font-semibold">High Impact</span> dalam waktu dekat.
+       </div>
+       )}
 
       {/* Tabel */}
       {!loading && !error && filtered.length > 0 && (
