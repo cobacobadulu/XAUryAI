@@ -63,12 +63,9 @@ export default function AiNews() {
               {preNews.signal === 'WAIT' ? 'WAIT XAUUSD' : `${preNews.signal} XAUUSD`}
             </div>
 
-            {/* Confidence & Info */}
+            {/* Confidence (Hanya menampilkan Confidence, tanpa hitungan mundur) */}
             <div className="text-xs text-gray-400 mb-6">
-              {preNews.signal !== 'WAIT' && `Confidence: ${preNews.confidence}% | `}
-              {preNews.timeUntilRelease 
-                ? `Rilis dalam ${preNews.timeUntilRelease} menit` 
-                : 'Tidak ada berita dalam 20 menit ke depan'}
+              {preNews.signal !== 'WAIT' && `Confidence: ${preNews.confidence}%`}
             </div>
 
             {/* Reasoning (Alasan) */}
@@ -103,8 +100,8 @@ export default function AiNews() {
 
       {/* Catatan */}
       <div className="card-padded text-[11px] text-gray-500 leading-relaxed">
-      <span className="text-gold font-semibold">Tips:</span> AI News analyzes fundamental data (Forecast vs Previous) from High Impact events, generating BUY/SELL signals up to 20 minutes before the release.
+        <span className="text-gold font-semibold">Tips:</span> AI News analyzes fundamental data (Forecast vs Previous) from High Impact events, generating BUY/SELL signals up to 20 minutes before the release.
+      </div>
     </div>
-   </div>
   );
 }
