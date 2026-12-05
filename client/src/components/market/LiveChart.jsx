@@ -35,7 +35,7 @@ export default function LiveChart({ height = '100%' }) {
       hide_side_toolbar: false,
       allow_symbol_change: false,
       save_image: false,
-      studies: [], // Bersih dari EMA/RSI agar bersih
+      studies: ['STD;EMA', 'STD;RSI'],
       support_host: 'https://www.tradingview.com',
       enable_publishing: false,
       withdateranges: true,
