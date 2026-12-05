@@ -9,21 +9,46 @@ import {
   changeColor,
 } from '../../lib/formatters.js';
 
-// Data statis sementara untuk BTCUSD
-const BTC_DATA = {
-  price: 98500.25,
-  change: 250.50,
-  changePercent: 0.25,
-  timestamp: Date.now()
-};
-
 export default function RealtimePriceBar() {
-  const { data, connected } = useMarketData();
+  const { data: xauData, connected: xauConnected } = useMarketData();
+  
+  const [btcData, setBtcData] = useState(null);
+  const [isBtc, setIsBtc] = useState(false); // State untuk ganti aset
   const [flash, setFlash] = useState(null);
-  const [isBtc, setIsBtc] = useState(false); // State ganti aset
   const prev = useRef(null);
 
-  // Efek untuk ganti aset setiap 5 detik
+  // 1. Ambil harga BTC Live dari Coinbase API
+  useEffect(() => {
+    const fetchBtc = async () => {
+      try {
+        const res = await fetch('https://api.coinbase.com/v2/prices/BTC-USD/spot');
+        if (!res.ok) throw new Error('Gagal mengambil harga BTC');
+        const json = await res.json();
+        const price = Number(json.data.amount);
+        
+        // Simulasi perubahan (karena API spot hanya kasih harga sekarang)
+        // Kita hitung perubahannya dari harga sebelumnya
+        setBtcData((prevData) => {
+          const change = prevData ? price - prevData.price : 0;
+          const changePercent = prevData ? (change / prevData.price) * 100 : 0;
+          return {
+            price,
+            change,
+            changePercent,
+            timestamp: Date.now(),
+          };
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    fetchBtc(); // Ambil pertama kali
+    const interval = setInterval(fetchBtc, 5000); // Update tiap 5 detik
+    return () => clearInterval(interval);
+  }, []);
+
+  // 2. Efek untuk ganti aset setiap 5 detik
   useEffect(() => {
     const interval = setInterval(() => {
       setIsBtc((prev) => !prev);
@@ -31,14 +56,15 @@ export default function RealtimePriceBar() {
     return () => clearInterval(interval);
   }, []);
 
-  // Tentukan data dan simbol yang aktif
-  const activeData = isBtc ? BTC_DATA : data;
+  // 3. Tentukan data dan simbol yang aktif
+  const activeData = isBtc ? btcData : xauData;
   const symbol = isBtc ? 'BTCUSD' : 'XAUUSD';
   
   // Logika status market
-  // BTC selalu live, XAU mengikuti koneksi backend (jika offline/tutup, maka offline)
-  const isLive = isBtc ? true : connected;
+  // BTC selalu live, XAU mengikuti koneksi backend
+  const isLive = isBtc ? true : xauConnected;
 
+  // 4. Efek flash saat harga berubah
   useEffect(() => {
     if (!activeData?.price) return;
     const p = prev.current;
@@ -63,7 +89,6 @@ export default function RealtimePriceBar() {
             <span className="text-[10px] uppercase tracking-widest text-gray-500">
               Harga Sekarang
             </span>
-            {/* Hanya menampilkan Simbol, tanpa teks Gold/Bitcoin */}
             <span className="text-sm font-bold text-gold transition-all duration-300">
               {symbol}
             </span>
@@ -92,7 +117,7 @@ export default function RealtimePriceBar() {
                 isLive ? 'bg-buy animate-pulse-live' : 'bg-sell',
               ].join(' ')}
             />
-            {/* Logika teks status */}
+            {/* Logika teks status: LIVE untuk BTC, CLOSED jika XAU mati */}
             <span>{isLive ? 'LIVE' : 'CLOSED'}</span>
           </div>
           <div className="hidden sm:block">
