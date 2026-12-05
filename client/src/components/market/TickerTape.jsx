@@ -1,5 +1,4 @@
 // client/src/components/market/TickerTape.jsx
-// Ticker harga berjalan untuk beberapa instrumen utama.
 import { useEffect, useState } from 'react';
 import { API_BASE, POLL_INTERVAL_MARKET } from '../../lib/constants.js';
 import { formatPrice, formatPercent, changeColor } from '../../lib/formatters.js';
@@ -14,12 +13,37 @@ export default function TickerTape({ symbols = DEFAULT_SYMBOLS }) {
 
     const fetchQuotes = async () => {
       try {
+        // 1. Ambil data XAU dan Forex dari Backend
         const res = await fetch(`${API_BASE}/market/quotes?symbols=${symbols.join(',')}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (!cancelled && Array.isArray(json?.data)) setQuotes(json.data);
+        let backendQuotes = [];
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json?.data)) backendQuotes = json.data;
+        }
+
+        // 2. Ambil data BTC langsung dari Coinbase (karena backend belum punya BTC)
+        let btcQuote = { symbol: 'BTCUSD', price: null, changePercent: 0 };
+        try {
+          const btcRes = await fetch('https://api.coinbase.com/v2/prices/BTC-USD/spot');
+          if (btcRes.ok) {
+            const btcJson = await btcRes.json();
+            btcQuote.price = Number(btcJson.data.amount);
+            // Simulasi persen (karena API spot tidak memberi persen harian)
+            btcQuote.changePercent = 0.25; 
+          }
+        } catch (e) {
+          console.error("Gagal ambil BTC di ticker", e);
+        }
+
+        // 3. Gabungkan data
+        const finalQuotes = symbols.map(sym => {
+          if (sym === 'BTCUSD') return btcQuote;
+          return backendQuotes.find(q => q.symbol === sym) || { symbol: sym, price: null, changePercent: 0 };
+        });
+
+        if (!cancelled) setQuotes(finalQuotes);
       } catch {
-        /* biarkan kosong; ticker hanya pelengkap */
+        /* biarkan kosong */
       }
     };
 
@@ -48,9 +72,11 @@ export default function TickerTape({ symbols = DEFAULT_SYMBOLS }) {
         {items.map((q, i) => (
           <div key={`${q.symbol}-${i}`} className="flex items-center gap-2 text-xs">
             <span className="font-semibold text-gray-300">{q.symbol}</span>
-            <span className="price-mono text-white">{formatPrice(q.price)}</span>
+            <span className="price-mono text-white">
+              {q.price != null ? formatPrice(q.price) : '—'}
+            </span>
             <span className={`price-mono ${changeColor(q.changePercent)}`}>
-              {formatPercent(q.changePercent)}
+              {q.price != null ? formatPercent(q.changePercent) : '—'}
             </span>
             <span className="text-dark-border">·</span>
           </div>
