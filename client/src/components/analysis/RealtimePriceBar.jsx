@@ -9,7 +9,7 @@ import {
   changeColor,
 } from '../../lib/formatters.js';
 
-// Data statis sementara untuk BTCUSD (karena backend belum support)
+// Data statis sementara untuk BTCUSD
 const BTC_DATA = {
   price: 98500.25,
   change: 250.50,
@@ -20,7 +20,7 @@ const BTC_DATA = {
 export default function RealtimePriceBar() {
   const { data, connected } = useMarketData();
   const [flash, setFlash] = useState(null);
-  const [isBtc, setIsBtc] = useState(false); // State untuk ganti aset
+  const [isBtc, setIsBtc] = useState(false); // State ganti aset
   const prev = useRef(null);
 
   // Efek untuk ganti aset setiap 5 detik
@@ -31,10 +31,13 @@ export default function RealtimePriceBar() {
     return () => clearInterval(interval);
   }, []);
 
-  // Tentukan data mana yang mau ditampilkan
+  // Tentukan data dan simbol yang aktif
   const activeData = isBtc ? BTC_DATA : data;
   const symbol = isBtc ? 'BTCUSD' : 'XAUUSD';
-  const label = isBtc ? 'Bitcoin' : 'Gold';
+  
+  // Logika status market
+  // BTC selalu live, XAU mengikuti koneksi backend (jika offline/tutup, maka offline)
+  const isLive = isBtc ? true : connected;
 
   useEffect(() => {
     if (!activeData?.price) return;
@@ -60,8 +63,9 @@ export default function RealtimePriceBar() {
             <span className="text-[10px] uppercase tracking-widest text-gray-500">
               Harga Sekarang
             </span>
+            {/* Hanya menampilkan Simbol, tanpa teks Gold/Bitcoin */}
             <span className="text-sm font-bold text-gold transition-all duration-300">
-              {symbol} · {label}
+              {symbol}
             </span>
           </div>
 
@@ -85,10 +89,11 @@ export default function RealtimePriceBar() {
             <span
               className={[
                 'w-1.5 h-1.5 rounded-full',
-                connected ? 'bg-buy animate-pulse-live' : 'bg-sell',
+                isLive ? 'bg-buy animate-pulse-live' : 'bg-sell',
               ].join(' ')}
             />
-            <span>{connected ? 'REALTIME' : 'OFFLINE'}</span>
+            {/* Logika teks status */}
+            <span>{isLive ? 'LIVE' : 'CLOSED'}</span>
           </div>
           <div className="hidden sm:block">
             Update: <span className="price-mono text-gray-400">{formatTime(activeData?.timestamp)}</span>
