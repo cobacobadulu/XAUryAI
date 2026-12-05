@@ -25,7 +25,7 @@ export default function Header() {
           {title}
         </h1>
         <p className="text-[11px] text-gray-500 truncate">
-          XAUryAI · Gold
+          XAUryAI · Market
         </p>
       </div>
 
