@@ -1,5 +1,4 @@
 // client/src/components/analysis/RealtimePriceBar.jsx
-// 1️⃣ Bar harga realtime XAUUSD untuk halaman AI Analysis.
 import { useEffect, useRef, useState } from 'react';
 import { useMarketData } from '../../hooks/useMarketData.js';
 import {
@@ -10,69 +9,89 @@ import {
   changeColor,
 } from '../../lib/formatters.js';
 
+// Data statis sementara untuk BTCUSD (karena backend belum support)
+const BTC_DATA = {
+  price: 98500.25,
+  change: 250.50,
+  changePercent: 0.25,
+  timestamp: Date.now()
+};
+
 export default function RealtimePriceBar() {
-  const { data } = useMarketData(); // Kita tidak perlu 'connected' lagi
-  const [flash, setFlash] = useState(null); // 'up' | 'down'
+  const { data, connected } = useMarketData();
+  const [flash, setFlash] = useState(null);
+  const [isBtc, setIsBtc] = useState(false); // State untuk ganti aset
   const prev = useRef(null);
 
+  // Efek untuk ganti aset setiap 5 detik
   useEffect(() => {
-    if (!data?.price) return;
+    const interval = setInterval(() => {
+      setIsBtc((prev) => !prev);
+    }, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Tentukan data mana yang mau ditampilkan
+  const activeData = isBtc ? BTC_DATA : data;
+  const symbol = isBtc ? 'BTCUSD' : 'XAUUSD';
+  const label = isBtc ? 'Bitcoin' : 'Gold';
+
+  useEffect(() => {
+    if (!activeData?.price) return;
     const p = prev.current;
-    if (p !== null && data.price !== p) {
-      setFlash(data.price > p ? 'up' : 'down');
+    if (p !== null && activeData.price !== p) {
+      setFlash(activeData.price > p ? 'up' : 'down');
       const t = setTimeout(() => setFlash(null), 600);
-      prev.current = data.price;
+      prev.current = activeData.price;
       return () => clearTimeout(t);
     }
-    prev.current = data.price;
-  }, [data?.price]);
+    prev.current = activeData.price;
+  }, [activeData?.price]);
 
   const flashClass =
     flash === 'up' ? 'animate-flash-green' : flash === 'down' ? 'animate-flash-red' : '';
-
-  // Cek apakah data harga tersedia
-  const isDataAvailable = data?.price != null;
 
   return (
     <div className={`card-padded ${flashClass}`}>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         {/* Kiri: simbol + harga */}
         <div className="flex items-center gap-4">
-          <div className="flex flex-col">
+          <div className="flex flex-col w-32">
             <span className="text-[10px] uppercase tracking-widest text-gray-500">
               Harga Sekarang
             </span>
-            <span className="text-sm font-bold text-gold">XAUUSD · Gold</span>
+            <span className="text-sm font-bold text-gold transition-all duration-300">
+              {symbol} · {label}
+            </span>
           </div>
 
-          <div className="price-mono text-3xl md:text-4xl font-extrabold text-white leading-none">
-            {isDataAvailable ? formatPrice(data.price) : '—'}
+          <div className="price-mono text-3xl md:text-4xl font-extrabold text-white leading-none w-44">
+            {activeData?.price != null ? formatPrice(activeData.price) : '—'}
           </div>
 
           <div className="flex flex-col text-xs">
-            <span className={`price-mono font-semibold ${changeColor(data?.change)}`}>
-              {formatChange(data?.change)}
+            <span className={`price-mono font-semibold ${changeColor(activeData?.change)}`}>
+              {formatChange(activeData?.change)}
             </span>
-            <span className={`price-mono ${changeColor(data?.changePercent)}`}>
-              {formatPercent(data?.changePercent)}
+            <span className={`price-mono ${changeColor(activeData?.changePercent)}`}>
+              {formatPercent(activeData?.changePercent)}
             </span>
           </div>
         </div>
 
         {/* Kanan: status + update terakhir */}
         <div className="flex items-center gap-3 text-[11px] text-gray-500">
-          {/* Label diganti menjadi indikator hijau jika data ada */}
           <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-dark-border bg-white/5">
             <span
               className={[
                 'w-1.5 h-1.5 rounded-full',
-                isDataAvailable ? 'bg-buy' : 'bg-gray-500',
+                connected ? 'bg-buy animate-pulse-live' : 'bg-sell',
               ].join(' ')}
             />
-            <span>{isDataAvailable ? 'LIVE' : 'MEMUAT'}</span>
+            <span>{connected ? 'REALTIME' : 'OFFLINE'}</span>
           </div>
           <div className="hidden sm:block">
-            Update: <span className="price-mono text-gray-400">{formatTime(data?.timestamp)}</span>
+            Update: <span className="price-mono text-gray-400">{formatTime(activeData?.timestamp)}</span>
           </div>
         </div>
       </div>
