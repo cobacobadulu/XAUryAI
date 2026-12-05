@@ -92,8 +92,8 @@ export default function AccessGuard({ children }) {
 
         {/* Footer */}
         <div className="px-6 py-4 bg-[#0a0a0a]/50 border-t border-dark-border text-center">
-          <p className="text-[10px] text-gray-500 uppercase tracking-widest">
-            Powered by XAUryAI Security
+        <p className="text-xs text-gray-500">
+          Powered by XAUryAI Security
           </p>
         </div>
       </div>
