@@ -1,0 +1,467 @@
+/* ==========================================
+   RYFX GOLD AI — DRAGONFLY 3D ANIMATION
+========================================== */
+
+/* MAIN BANNER */
+.dragonfly-animation {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 22px 24px 18px;
+    overflow: hidden;
+    border-radius: 22px;
+    border: 1px solid rgba(100, 155, 220, .14);
+    background:
+        radial-gradient(
+            ellipse at 55% 45%,
+            rgba(40, 104, 180, .20),
+            transparent 60%
+        ),
+        linear-gradient(
+            135deg,
+            #0b1528,
+            #101e35 55%,
+            #080f1e
+        );
+    box-shadow:
+        0 20px 55px rgba(0, 0, 0, .25),
+        inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+
+/* BRAND HEADER */
+.dragonfly-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    position: relative;
+    z-index: 10;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(150, 180, 220, .12);
+}
+
+.dragonfly-brand .brand-name {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 15px;
+    letter-spacing: .4px;
+}
+
+.dragonfly-brand .brand-name strong {
+    color: #edf4ff;
+    font-weight: 800;
+}
+
+.dragonfly-brand .brand-name span {
+    color: #d8b36b;
+    font-weight: 800;
+}
+
+.dragonfly-brand .brand-divider {
+    color: #64758d;
+    font-size: 16px;
+}
+
+.dragonfly-brand .brand-description {
+    color: #899bb4;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    font-weight: 500;
+}
+
+/* VISUAL STAGE */
+.dragonfly-stage {
+    position: relative;
+    height: 315px;
+    overflow: hidden;
+    isolation: isolate;
+    perspective: 1000px;
+}
+
+/* BACKGROUND GRID */
+.market-grid {
+    position: absolute;
+    inset: 0;
+    opacity: .35;
+    background-image:
+        linear-gradient(rgba(100, 160, 220, .08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(100, 160, 220, .08) 1px, transparent 1px);
+    background-size: 45px 45px;
+    transform: perspective(300px) rotateX(55deg) scale(1.5);
+    transform-origin: center bottom;
+    mask-image: linear-gradient(to bottom, transparent, black 35%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black 35%, transparent);
+}
+
+/* CANDLESTICKS */
+.market-candles {
+    position: absolute;
+    right: 2%;
+    top: 4%;
+    height: 85%;
+    width: 38%;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    opacity: .45;
+    filter: blur(1.2px);
+}
+
+.market-candle {
+    position: relative;
+    width: 10px;
+    border-radius: 2px;
+    background: linear-gradient(to bottom, rgba(216, 179, 107, .8), rgba(216, 179, 107, .2));
+    box-shadow: 0 0 14px rgba(216, 179, 107, .2);
+}
+
+.market-candle::before {
+    content: "";
+    position: absolute;
+    width: 2px;
+    height: 145%;
+    left: 50%;
+    top: -22%;
+    transform: translateX(-50%);
+    background: rgba(216, 179, 107, .55);
+}
+
+.market-candle:nth-child(even) {
+    background: linear-gradient(to bottom, rgba(75, 157, 255, .8), rgba(75, 157, 255, .2));
+}
+
+.candle-1 { height: 105px; transform: translateY(25px); }
+.candle-2 { height: 155px; transform: translateY(-5px); }
+.candle-3 { height: 125px; transform: translateY(10px); }
+.candle-4 { height: 190px; transform: translateY(-15px); }
+.candle-5 { height: 145px; transform: translateY(5px); }
+.candle-6 { height: 175px; transform: translateY(-10px); }
+
+/* DRAGONFLY LIGHT TRAIL */
+.dragonfly-trail {
+    position: absolute;
+    width: 75%;
+    height: 2px;
+    left: -5%;
+    top: 72%;
+    transform: rotate(-13deg);
+    background: linear-gradient(90deg, transparent, rgba(216, 179, 107, .55), rgba(120, 195, 255, .8), transparent);
+    filter: blur(1.5px);
+    opacity: .7;
+}
+
+/* DRAGONFLY FLIGHT */
+.dragonfly-flight {
+    position: absolute;
+    width: 190px;
+    height: 130px;
+    left: 47%;
+    top: 52%;
+    transform: translate(-50%, -50%);
+    transform-style: preserve-3d;
+    z-index: 5;
+    will-change: transform;
+}
+
+/* BODY CONTAINER */
+.dragonfly-3d {
+    position: absolute;
+    width: 190px;
+    height: 130px;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    transform-style: preserve-3d;
+}
+
+/* WINGS */
+.dragonfly-wings {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+}
+
+.dragonfly-wing {
+    position: absolute;
+    width: 105px;
+    height: 38px;
+    top: 35px;
+    border-radius: 95% 8% 85% 10%;
+    background: linear-gradient(135deg, rgba(220, 245, 255, .62), rgba(100, 190, 255, .25) 45%, rgba(75, 157, 255, .12) 75%, rgba(216, 179, 107, .22));
+    border: 1px solid rgba(170, 225, 255, .55);
+    box-shadow: inset 0 0 14px rgba(180, 230, 255, .35), 0 0 15px rgba(75, 157, 255, .2);
+    backdrop-filter: blur(2px);
+    transform-style: preserve-3d;
+    will-change: transform;
+}
+
+.dragonfly-wing span {
+    position: absolute;
+    inset: 4px 7px 5px 8px;
+    border-top: 1px solid rgba(220, 245, 255, .65);
+    border-right: 1px solid rgba(200, 235, 255, .4);
+    border-radius: 90% 10% 80% 10%;
+}
+
+.wing-left {
+    left: 0;
+    transform-origin: 95% 85%;
+}
+
+.wing-left.wing-upper {
+    top: 20px;
+    animation: wingLeftUpper .19s ease-in-out infinite alternate;
+}
+
+.wing-left.wing-lower {
+    top: 55px;
+    left: 10px;
+    width: 95px;
+    height: 34px;
+    opacity: .8;
+    animation: wingLeftLower .22s ease-in-out infinite alternate;
+}
+
+.wing-right {
+    right: 0;
+    border-radius: 8% 95% 10% 85%;
+    transform-origin: 5% 85%;
+}
+
+.wing-right.wing-upper {
+    top: 20px;
+    animation: wingRightUpper .19s ease-in-out infinite alternate;
+}
+
+.wing-right.wing-lower {
+    top: 55px;
+    right: 10px;
+    width: 95px;
+    height: 34px;
+    opacity: .8;
+    animation: wingRightLower .22s ease-in-out infinite alternate;
+}
+
+/* WING ANIMATION */
+@keyframes wingLeftUpper {
+    from { transform: rotateX(15deg) rotateZ(-12deg) scaleY(.85); }
+    to { transform: rotateX(75deg) rotateZ(-38deg) scaleY(.45); }
+}
+
+@keyframes wingRightUpper {
+    from { transform: rotateX(15deg) rotateZ(12deg) scaleY(.85); }
+    to { transform: rotateX(75deg) rotateZ(38deg) scaleY(.45); }
+}
+
+@keyframes wingLeftLower {
+    from { transform: rotateX(-10deg) rotateZ(-8deg) scaleY(.9); }
+    to { transform: rotateX(65deg) rotateZ(-30deg) scaleY(.5); }
+}
+
+@keyframes wingRightLower {
+    from { transform: rotateX(-10deg) rotateZ(8deg) scaleY(.9); }
+    to { transform: rotateX(65deg) rotateZ(30deg) scaleY(.5); }
+}
+
+/* HEAD */
+.dragonfly-head {
+    position: absolute;
+    width: 35px;
+    height: 35px;
+    left: 77px;
+    top: 15px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 25%, #d6f4ff, #54a9e9 30%, #2674ba 55%, #102947 85%);
+    border: 1px solid #8bd5ff;
+    box-shadow: 0 0 20px rgba(75, 157, 255, .8), inset -3px -3px 6px rgba(0, 0, 0, .45), inset 2px 2px 5px rgba(255, 255, 255, .4);
+    transform: translateZ(14px);
+}
+
+.dragonfly-head span {
+    position: absolute;
+    width: 12px;
+    height: 15px;
+    top: 9px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #fff, #8bd7ff 45%, #102c4c);
+    box-shadow: 0 0 8px rgba(75, 157, 255, .8);
+}
+
+.dragonfly-head span:first-child { left: 4px; }
+.dragonfly-head span:last-child { right: 4px; }
+
+/* THORAX */
+.dragonfly-thorax {
+    position: absolute;
+    width: 21px;
+    height: 43px;
+    left: 84px;
+    top: 45px;
+    border-radius: 50%;
+    background: linear-gradient(90deg, #10243e, #367eb1, #a6e3ff, #367eb1, #152c4a);
+    border: 1px solid rgba(140, 215, 255, .75);
+    box-shadow: 0 0 15px rgba(75, 157, 255, .5);
+    transform: translateZ(18px);
+}
+
+/* ABDOMEN */
+.dragonfly-abdomen {
+    position: absolute;
+    width: 15px;
+    height: 66px;
+    left: 87px;
+    top: 78px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-around;
+    border-radius: 50%;
+    background: linear-gradient(90deg, #10243d, #3f8bc1 35%, #9cdbff 50%, #3f8bc1 65%, #10243d);
+    border: 1px solid rgba(150, 220, 255, .6);
+    box-shadow: 0 0 10px rgba(75, 157, 255, .3);
+    transform: translateZ(12px);
+}
+
+.dragonfly-abdomen span {
+    width: 100%;
+    height: 1px;
+    background: rgba(220, 240, 255, .65);
+}
+
+/* TAIL */
+.dragonfly-tail {
+    position: absolute;
+    width: 5px;
+    height: 15px;
+    left: 92px;
+    top: 140px;
+    border-radius: 50%;
+    background: linear-gradient(90deg, #15304e, #6eb9e9, #d4efff, #15304e);
+}
+
+/* HERO TEXT */
+.dragonfly-hero-text {
+    position: absolute;
+    z-index: 6;
+    right: 5%;
+    top: 44%;
+    width: 48%;
+    transform: translateY(-50%);
+}
+
+.dragonfly-hero-text h1 {
+    margin: 0;
+    color: #f2f5fc;
+    font-size: clamp(25px, 4vw, 42px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -1.8px;
+}
+
+.dragonfly-hero-text h1 span {
+    display: block;
+    color: #d8b36b;
+    text-shadow: 0 0 20px rgba(216, 179, 107, .15);
+}
+
+/* PARTICLES */
+.dragonfly-particle {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #66b7ff;
+    box-shadow: 0 0 12px #4b9dff;
+    animation: particleFloat 4s ease-in-out infinite;
+}
+
+.particle-one { left: 15%; top: 30%; }
+.particle-two { left: 70%; top: 22%; animation-delay: -1s; }
+.particle-three { left: 32%; top: 80%; background: #d8b36b; box-shadow: 0 0 12px #d8b36b; animation-delay: -2s; }
+
+@keyframes particleFloat {
+    0%, 100% { transform: translateY(0); opacity: .3; }
+    50% { transform: translateY(-12px); opacity: 1; }
+}
+
+/* FOOTER */
+.dragonfly-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+    z-index: 10;
+    padding-top: 15px;
+    border-top: 1px solid rgba(150, 180, 220, .12);
+}
+
+.footer-left, .footer-right {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.footer-left strong {
+    color: #d8b36b;
+    font-size: 14px;
+    letter-spacing: 2px;
+}
+
+.footer-left span, .footer-right span {
+    color: #899bb4;
+    font-size: 9px;
+    letter-spacing: 2px;
+}
+
+.footer-right { text-align: right; }
+
+.footer-right strong {
+    color: #83bce9;
+    font-size: 10px;
+    letter-spacing: 2px;
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+    .dragonfly-animation { padding: 18px; border-radius: 20px; }
+    .dragonfly-stage { height: 300px; }
+}
+
+@media (max-width: 480px) {
+    .dragonfly-animation { padding: 17px; }
+    .dragonfly-brand { gap: 6px; }
+    .dragonfly-brand .brand-name { font-size: 13px; }
+    .dragonfly-brand .brand-description { font-size: 9px; letter-spacing: 1px; }
+    .dragonfly-stage { height: 285px; }
+    .dragonfly-flight { left: 35%; top: 53%; transform: translate(-50%, -50%) scale(.82); }
+    .dragonfly-hero-text { right: 1%; top: 43%; width: 49%; }
+    .dragonfly-hero-text h1 { font-size: clamp(23px, 6vw, 30px); letter-spacing: -1.2px; }
+    .market-candles { width: 43%; right: 0; }
+    .dragonfly-footer { gap: 10px; }
+    .footer-left span, .footer-right span { font-size: 8px; letter-spacing: 1px; }
+    .footer-right strong { font-size: 9px; letter-spacing: 1px; }
+}
+
+@media (max-width: 360px) {
+    .dragonfly-stage { height: 255px; }
+    .dragonfly-flight { left: 34%; transform: translate(-50%, -50%) scale(.72); }
+    .dragonfly-hero-text h1 { font-size: 22px; }
+}
+
+/* FORCE BANNER RATIO — 4:3 */
+.dragonfly-animation {
+    display: grid !important;
+    grid-template-rows: auto minmax(0, 1fr) auto !important;
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 4 / 3 !important;
+    min-height: 0 !important;
+    flex: none !important;
+}
+
+.dragonfly-stage {
+    height: auto !important;
+    min-height: 0 !important;
+    flex: none !important;
+}
