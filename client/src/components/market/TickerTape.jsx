@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { API_BASE, POLL_INTERVAL_MARKET } from '../../lib/constants.js';
 import { formatPrice, formatPercent, changeColor } from '../../lib/formatters.js';
 
-const DEFAULT_SYMBOLS = ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'BTCUSD'];
+const DEFAULT_SYMBOLS = ['XAUUSD', 'BTCUSD', 'EURUSD', 'GBPUSD', 'USDJPY'];
 
 export default function TickerTape({ symbols = DEFAULT_SYMBOLS }) {
   const [quotes, setQuotes] = useState([]);
