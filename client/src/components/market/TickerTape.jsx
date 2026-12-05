@@ -13,7 +13,6 @@ export default function TickerTape({ symbols = DEFAULT_SYMBOLS }) {
 
     const fetchQuotes = async () => {
       try {
-        // 1. Ambil data XAU dan Forex dari Backend
         const res = await fetch(`${API_BASE}/market/quotes?symbols=${symbols.join(',')}`);
         let backendQuotes = [];
         if (res.ok) {
@@ -21,21 +20,18 @@ export default function TickerTape({ symbols = DEFAULT_SYMBOLS }) {
           if (Array.isArray(json?.data)) backendQuotes = json.data;
         }
 
-        // 2. Ambil data BTC langsung dari Coinbase (karena backend belum punya BTC)
         let btcQuote = { symbol: 'BTCUSD', price: null, changePercent: 0 };
         try {
           const btcRes = await fetch('https://api.coinbase.com/v2/prices/BTC-USD/spot');
           if (btcRes.ok) {
             const btcJson = await btcRes.json();
             btcQuote.price = Number(btcJson.data.amount);
-            // Simulasi persen (karena API spot tidak memberi persen harian)
             btcQuote.changePercent = 0.25; 
           }
         } catch (e) {
           console.error("Gagal ambil BTC di ticker", e);
         }
 
-        // 3. Gabungkan data
         const finalQuotes = symbols.map(sym => {
           if (sym === 'BTCUSD') return btcQuote;
           return backendQuotes.find(q => q.symbol === sym) || { symbol: sym, price: null, changePercent: 0 };
@@ -63,11 +59,11 @@ export default function TickerTape({ symbols = DEFAULT_SYMBOLS }) {
     );
   }
 
-  // Duplikasi item agar animasi marquee mulus
-  const items = [...quotes, ...quotes];
+  // Duplikasi item agar animasi marquee mulus tanpa putus
+  const items = [...quotes, ...quotes, ...quotes, ...quotes];
 
   return (
-    <div className="card overflow-hidden">
+    <div className="card overflow-hidden relative">
       <div className="ticker-track flex items-center gap-6 px-4 py-2 whitespace-nowrap">
         {items.map((q, i) => (
           <div key={`${q.symbol}-${i}`} className="flex items-center gap-2 text-xs">
@@ -85,12 +81,17 @@ export default function TickerTape({ symbols = DEFAULT_SYMBOLS }) {
 
       <style>{`
         .ticker-track {
+          display: inline-flex;
+          width: max-content;
           animation: tickerScroll 40s linear infinite;
         }
+        /* Animasi dihentikan saat mouse diarahkan (opsional) */
         .ticker-track:hover { animation-play-state: paused; }
+        
         @keyframes tickerScroll {
-          from { transform: translateX(0); }
-          to   { transform: translateX(-50%); }
+          0% { transform: translateX(0); }
+          /* Karena kita menduplikasi item 4x lipat, kita hanya perlu menggeser seperempat (25%) */
+          100% { transform: translateX(-25%); } 
         }
         @media (prefers-reduced-motion: reduce) {
           .ticker-track { animation: none; }
