@@ -173,7 +173,7 @@ export default function DragonflyBanner() {
         {/* FOOTER */}
         <div className="dragonfly-footer">
           <div className="footer-left">
-            <strong className="text-gold">XAUUSD</strong>
+            <strong className="text-gold">ryAI INSIGHT</strong>
             
           </div>
           <div className="footer-right">
