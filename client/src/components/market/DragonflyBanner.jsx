@@ -116,7 +116,7 @@ export default function DragonflyBanner() {
         <div className="dragonfly-brand">
           <div className="brand-name">
             <strong>XAUryAI</strong>
-            <span>GOLD</span>
+            <span className="text-gold">GOLD</span>
           </div>
           <span className="brand-divider">/</span>
           <span className="brand-description">MARKET INTELLIGENCE</span>
@@ -165,7 +165,7 @@ export default function DragonflyBanner() {
           <div className="dragonfly-hero-text">
             <h1>
               Trade with
-              <span>intelligence.</span>
+              <span className="text-gold">intelligence.</span>
             </h1>
           </div>
         </div>
@@ -173,7 +173,7 @@ export default function DragonflyBanner() {
         {/* FOOTER */}
         <div className="dragonfly-footer">
           <div className="footer-left">
-            <strong>XAUUSD</strong>
+            <strong className="text-gold">XAUUSD</strong>
             <span>GOLD MARKET INTELLIGENCE</span>
           </div>
           <div className="footer-right">
