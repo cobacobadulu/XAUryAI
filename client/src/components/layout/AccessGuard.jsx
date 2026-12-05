@@ -61,7 +61,7 @@ export default function AccessGuard({ children }) {
           </div>
           <h1 className="text-2xl font-extrabold text-white mb-2 tracking-tight">XAUryAI Access</h1>
           <p className="text-sm text-gray-400">
-            Website ini dilindungi. Silakan masukkan Access Key Anda untuk melanjutkan.
+            Silakan masukkan Access Key Anda untuk melanjutkan.
           </p>
         </div>
 
