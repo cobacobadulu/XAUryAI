@@ -1,15 +1,15 @@
 // client/src/components/market/LiveChart.jsx
 import { useEffect, useRef, useState } from 'react';
 
-// DIUBAH: Menggunakan TVC:GOLD (Gold Spot murni dari TradingView)
-// Jika ingin kembali ke OANDA, tinggal ganti menjadi 'OANDA:XAUUSD'
-const TV_SYMBOL = 'TVC:GOLD'; 
 const CONTAINER_ID = 'tv-xauusd-chart';
 
 export default function LiveChart({ height = '100%' }) {
   const containerRef = useRef(null);
   const wrapperRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  
+  // State untuk memilih Symbol (XAU atau BTC)
+  const [symbol, setSymbol] = useState('OANDA:XAUUSD');
 
   useEffect(() => {
     const el = containerRef.current;
@@ -24,7 +24,7 @@ export default function LiveChart({ height = '100%' }) {
     script.async = true;
     script.innerHTML = JSON.stringify({
       autosize: true,
-      symbol: TV_SYMBOL,
+      symbol: symbol, // Menggunakan symbol dari state
       interval: '15',
       timezone: 'Etc/UTC',
       theme: 'dark',
@@ -35,7 +35,7 @@ export default function LiveChart({ height = '100%' }) {
       hide_side_toolbar: false,
       allow_symbol_change: false,
       save_image: false,
-      studies: ['STD;EMA', 'STD;RSI'],
+      studies: [], // Bersih dari EMA/RSI agar bersih
       support_host: 'https://www.tradingview.com',
       enable_publishing: false,
       withdateranges: true,
@@ -54,9 +54,9 @@ export default function LiveChart({ height = '100%' }) {
     return () => {
       if (el) el.innerHTML = '';
     };
-  }, []);
+  }, [symbol]); // Effect berjalan ulang saat symbol berubah
 
-  // Fungsi untuk toggle Fullscreen
+  // Fungsi toggle Fullscreen
   const toggleFullscreen = async () => {
     if (!wrapperRef.current) return;
 
@@ -64,7 +64,6 @@ export default function LiveChart({ height = '100%' }) {
       try {
         await wrapperRef.current.requestFullscreen();
         setIsFullscreen(true);
-        // Rotasi ke landscape jika di HP (opsional)
         if (screen.orientation && screen.orientation.lock) {
           await screen.orientation.lock('landscape').catch(() => {});
         }
@@ -82,7 +81,6 @@ export default function LiveChart({ height = '100%' }) {
     }
   };
 
-  // Pantau jika user keluar dari fullscreen pakai tombol bawaan HP
   useEffect(() => {
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
@@ -97,18 +95,31 @@ export default function LiveChart({ height = '100%' }) {
       className={`card-padded h-full flex flex-col ${isFullscreen ? 'bg-dark-bg w-screen h-screen z-[9999] absolute top-0 left-0 rounded-none border-none p-2' : ''}`}
     >
       <div className="flex items-center justify-between mb-3 shrink-0">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-4">
           <span className="w-1.5 h-1.5 rounded-full bg-buy animate-pulse-live" />
-          <span className="text-xs font-semibold text-gray-300">XAUUSD · Live Chart</span>
+          
+          {/* Tombol Ganti Aset */}
+          <div className="flex bg-white/5 rounded-lg p-1 border border-dark-border">
+            <button
+              onClick={() => setSymbol('OANDA:XAUUSD')}
+              className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${symbol === 'OANDA:XAUUSD' ? 'bg-gold text-black' : 'text-gray-400 hover:text-white'}`}
+            >
+              XAUUSD
+            </button>
+            <button
+              onClick={() => setSymbol('COINBASE:BTCUSD')}
+              className={`px-3 py-1 text-[10px] font-bold rounded-md transition-all ${symbol === 'COINBASE:BTCUSD' ? 'bg-gold text-black' : 'text-gray-400 hover:text-white'}`}
+            >
+              BTCUSD
+            </button>
+          </div>
         </div>
         
-        {/* Tombol Fullscreen */}
         <div className="flex items-center gap-3">
           <span className="text-[10px] text-gray-500 hidden sm:block">Powered by TradingView</span>
           <button 
             onClick={toggleFullscreen} 
             className="btn-ghost !px-2 !py-1 flex items-center gap-1 text-[10px]"
-            title="Layar Penuh"
           >
             {isFullscreen ? (
               <>
