@@ -465,3 +465,10 @@
     min-height: 0 !important;
     flex: none !important;
 }
+
+/* Paksa warna emas cerah sesuai XAUryAI */
+.dragonfly-brand .brand-name span,
+.dragonfly-hero-text h1 span,
+.dragonfly-footer .footer-left strong {
+    color: #FFD700 !important;
+}
