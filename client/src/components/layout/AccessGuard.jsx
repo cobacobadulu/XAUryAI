@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 // ==========================================
 // ATUR KEY YANG SAH DI SINI
 // ==========================================
-const VALID_KEYS = ['XAUryAI-2026', 'RYFX-VIP', 'GOLD-ACCESS'];
+const VALID_KEYS = ['reincity1225'];
 const STORAGE_KEY = 'xauryai-access-key';
 
 export default function AccessGuard({ children }) {
